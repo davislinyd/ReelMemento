@@ -31,6 +31,14 @@ persistence and recovery.
 | verifyingPhotosAsset | Level 2: PHAsset properties + re-export of the stored resource and a full file comparison | completedWithWarnings |
 | completedVerified / completedWithWarnings / failed / cancelled / unsupported | terminal | work dir removed |
 
+HLG sources (including Dolby Vision 8.4) are read as 10-bit `x420`, scaled with their color
+attachments, and encoded as HEVC Main10 with the source color tags. When the source has Dolby
+Vision, the decoder attaches each frame's RPU (`PropagatePerFrameHDRDisplayMetadata`) and the
+encoder keeps it (`PreserveDynamicHDRMetadata`); otherwise VideoToolbox regenerates it
+(`HDRMetadataInsertionMode` auto). `DolbyVisionRPU` compares NAL type 62 payloads per frame.
+`QualityAdvisor` warns before compression about already-compressed sources, ≥3× downscales and
+regenerated Dolby Vision metadata.
+
 Pixels are never rotated: the source `preferredTransform` is kept, with its translation scaled to the
 new natural size, so orientation metadata and display size stay consistent.
 

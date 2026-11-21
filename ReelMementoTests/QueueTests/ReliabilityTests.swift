@@ -148,4 +148,29 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertFalse(QualityAdvisor.assess(video: video(w: 3840, h: 2160, rate: 45_000_000, dv: true), profile: .default,
                                              hdrMetadataMode: .preserveOriginal).contains(.dolbyVisionRegenerated))
     }
+
+    func testRPUExtractionFindsNALType62() {
+        // Two NAL units with 4-byte lengths: a slice (type 1) and a Dolby Vision RPU (type 62 → 0x7C 0x01).
+        let slice: [UInt8] = [0x02, 0x01, 0xAA, 0xBB]
+        let rpu: [UInt8] = [0x7C, 0x01, 0x19, 0x08, 0x09]
+        let sample = Data([0, 0, 0, UInt8(slice.count)] + slice + [0, 0, 0, UInt8(rpu.count)] + rpu)
+        XCTAssertEqual(DolbyVisionRPU.rpu(in: sample, lengthSize: 4), Data(rpu))
+        XCTAssertNil(DolbyVisionRPU.rpu(in: Data([0, 0, 0, 4] + slice), lengthSize: 4))
+    }
+
+    func testDolbyVisionRowNeedsByteLevelEvidence() {
+        let dv = DolbyVisionConfig(profile: 8, level: 5, rpuPresent: true, compatibilityID: 4)
+        let v = VideoTrackInfo(codec: "hvc1", naturalWidth: 1920, naturalHeight: 1080, displayWidth: 1920, displayHeight: 1080,
+                               rotationDegrees: 0, transform: .identity, nominalFrameRate: 60, minFrameDurationSeconds: nil,
+                               estimatedDataRate: 0, colorPrimaries: nil, transferFunction: nil, yCbCrMatrix: nil,
+                               isHDR: true, isDolbyVision: true, bitDepth: 10, dolbyVision: dv)
+        let validator = MetadataValidator(policy: MetadataPreservationPolicy(strictMode: true))
+        let all = DolbyVisionRPU.Comparison(sourceFrames: 657, sourceFramesWithRPU: 657, outputFrames: 657,
+                                            outputFramesWithRPU: 657, identicalFrames: 657)
+        var partial = all; partial.identicalFrames = 600
+        XCTAssertEqual(validator.compareDolbyVision(v, v, mode: .preserveOriginal, rpu: all).0, .preserved)
+        XCTAssertEqual(validator.compareDolbyVision(v, v, mode: .preserveOriginal, rpu: partial).0, .mismatched)
+        XCTAssertEqual(validator.compareDolbyVision(v, v, mode: .preserveOriginal, rpu: nil).0, .unverifiable)
+        XCTAssertEqual(validator.compareDolbyVision(v, v, mode: .regenerate, rpu: nil).0, .changedAsExpected)
+    }
 }

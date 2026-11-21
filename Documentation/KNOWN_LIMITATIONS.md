@@ -1,11 +1,15 @@
 # Known Limitations (MVP)
 
-- **HDR and Dolby Vision are skipped.** iPhones record HDR (Dolby Vision HLG) by default since
-  iPhone 12, so many real videos will be reported as unsupported until an HDR-preserving path
-  (10-bit HEVC with HLG/DV metadata) or an explicit HDR→SDR conversion with user consent is added.
+- **HDR: HLG and Dolby Vision 8.4 (iPhone) are supported with HEVC output only.** The video stays
+  10-bit HLG BT.2020 and the original per-frame Dolby Vision metadata is copied byte for byte
+  (verified on iPhone 15 Pro, iOS 27.0.1: 657/657 frames). HDR10 (PQ), other Dolby Vision profiles,
+  HDR→SDR conversion and HDR with H.264 are not supported.
+- Copied Dolby Vision metadata is not rescaled. iPhone recordings use full-frame (zero) active-area
+  offsets, so this is exact for them; letterboxed Dolby Vision sources would need offset rescaling.
 - ProRes, slow-motion (high frame rate), Cinematic, spatial and streamed videos are skipped.
 - Videos edited in Photos are skipped (only the original resource is processed; edits would be lost).
-- Timed metadata tracks (for example per-frame location) are counted but not copied.
+- Timed metadata tracks are counted but not copied. A real iPhone 15 Pro HDR clip carries 5 of
+  them, so such videos finish as *completed with warnings* rather than *verified*.
 - `mvhd` creation time becomes the export time. Photos and the app use the QuickTime
   `creationdate` item and the PHAsset creation date, both preserved.
 - One job at a time, foreground only. If iOS suspends the app, the current job restarts on next

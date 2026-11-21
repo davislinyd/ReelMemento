@@ -29,7 +29,9 @@ enum HDRMetadataMode: String, Codable, Sendable {
 /// selected codec (prompt §5.3). Pixels are never rotated; the source transform is kept.
 struct VideoTranscoder: Sendable {
     var metadataWriter = MetadataWriter()
-    var hdrMetadataMode: HDRMetadataMode = .regenerate
+    /// Default verified on iPhone 15 Pro (iOS 27): the source RPU of every frame is carried over
+    /// byte for byte. Sources without Dolby Vision always use `.regenerate`.
+    var hdrMetadataMode: HDRMetadataMode = .preserveOriginal
 
     /// - Parameter onFinalize: called when encoding is done and `finishWriting` starts writing the
     ///   movie header, which is where AVAssetWriter embeds the metadata items.
@@ -53,7 +55,9 @@ struct VideoTranscoder: Sendable {
         }
         // HLG stays 10-bit end to end; SDR uses 8-bit.
         let pixelFormat = isHLG ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        let hdrMode: HDRMetadataMode? = isHLG ? hdrMetadataMode : nil
+        let sourceAtoms = sourceExt[kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms as String] as? [String: Any] ?? [:]
+        let hasDolbyVision = ["dvcC", "dvvC", "dvwC"].contains { sourceAtoms[$0] != nil }
+        let hdrMode: HDRMetadataMode? = isHLG ? (hasDolbyVision ? hdrMetadataMode : .regenerate) : nil
 
         let target = VideoGeometry.targetNaturalSize(natural: natural, transform: transform, preset: profile.resolution)
         let outTransform = VideoGeometry.scaledTransform(transform, from: natural, to: target)

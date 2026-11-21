@@ -112,8 +112,9 @@ struct ConversionPipeline: ConversionPipelineProtocol {
         do { output = try await reader.read(fileURL: outputURL) } catch {
             throw ReelMementoError.exportFailed("output unreadable: \(error.localizedDescription)")
         }
+        let rpu = try? await Self.compareRPU(source: exported.fileURL, sourceInfo: source, output: outputURL)
         var rows = MetadataValidator(policy: policy).compareFiles(
-            source: source, output: output, expectation: result.expectation, decisions: result.writeDecisions)
+            source: source, output: output, expectation: result.expectation, decisions: result.writeDecisions, rpu: rpu)
         rows.append(await playback.verify(fileURL: outputURL, expectation: result.expectation, level: .file, policy: policy))
         rows.append(await luminance.compare(source: exported.fileURL, output: outputURL, level: .file, policy: policy))
         report.output = output
@@ -167,12 +168,15 @@ struct ConversionPipeline: ConversionPipelineProtocol {
         do {
             let importedURL = try await loader.exportImportedResource(assetID: outputID, to: workDir)
             let imported = try await reader.read(fileURL: importedURL)
+            let sourceURL = (try? FileManager.default.contentsOfDirectory(at: workDir, includingPropertiesForKeys: nil))?
+                .first(where: { $0.deletingPathExtension().lastPathComponent == "source" })
+            var rpu: DolbyVisionRPU.Comparison?
+            if let sourceURL { rpu = try? await Self.compareRPU(source: sourceURL, sourceInfo: report.source, output: importedURL) }
             rows += validator.compareFiles(source: report.source, output: imported, expectation: expectation,
-                                           decisions: decisions, level: .importedFile)
+                                           decisions: decisions, level: .importedFile, rpu: rpu)
             rows.append(await playback.verify(fileURL: importedURL, expectation: expectation, level: .importedFile, policy: policy))
             // The original stays in the work dir until the job finishes (absent only in odd recovery cases).
-            if let sourceURL = (try? FileManager.default.contentsOfDirectory(at: workDir, includingPropertiesForKeys: nil))?
-                .first(where: { $0.deletingPathExtension().lastPathComponent == "source" }) {
+            if let sourceURL {
                 rows.append(await luminance.compare(source: sourceURL, output: importedURL, level: .importedFile, policy: policy))
             }
             try? FileManager.default.removeItem(at: importedURL)
@@ -193,6 +197,13 @@ struct ConversionPipeline: ConversionPipelineProtocol {
             return PipelineOutcome(state: .failed, report: report,
                                    error: JobError(ReelMementoError.photosVerificationFailed("required checks failed")))
         }
+    }
+
+    /// Byte-level per-frame Dolby Vision comparison; nil when the source has no Dolby Vision.
+    static func compareRPU(source: URL, sourceInfo: MetadataSnapshot, output: URL) async throws -> DolbyVisionRPU.Comparison? {
+        guard sourceInfo.video?.dolbyVision != nil else { return nil }
+        return DolbyVisionRPU.compare(source: try await DolbyVisionRPU.extract(fileURL: source),
+                                      output: try await DolbyVisionRPU.extract(fileURL: output))
     }
 
     /// Only a strictly smaller output is worth adding to the library.

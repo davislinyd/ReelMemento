@@ -124,6 +124,7 @@ final class TranscodingIntegrationTests: XCTestCase {
         XCTAssertEqual(o.row(.hdr)?.status, .preserved)
         XCTAssertTrue(o.row(.hdr)?.required == true)
         XCTAssertEqual(o.row(.luminance)?.status, .preserved)
+        // The fixture has no Dolby Vision, so the encoder regenerates it even though the default is preserve.
         XCTAssertEqual(o.result.hdrMetadata, .regenerate)
         XCTAssertEqual(o.output.video?.displayWidth, 1920)
         XCTAssertNotEqual(o.verdict, .failed)

@@ -36,6 +36,9 @@ otherwise **completedWithWarnings** (after import) or **failed** (before import)
 | Display size / resolution | | ✓ | expected target |
 | Video codec | | ✓ | expected target |
 | Audio tracks (count, format, channels) | | ✓ | exact |
+| Dynamic range (transfer, primaries, matrix, bit depth) | | ✓ | exact; HDR never becomes SDR |
+| Dolby Vision per-frame metadata (RPU) | reported | | byte-identical on every frame to count as preserved; regenerated = expected change |
+| Brightness of sampled frames (10/50/90 %) | reported | | mean Δ ≤ 0.02, 99th-percentile Δ ≤ 0.03 (normalized 10-bit luma) |
 | Playback (frames decode at expected size) | | ✓ | — |
 | Photos creation date / location / media type | ✓ | | as above |
 | Favorite / albums | when enabled | | exact |
