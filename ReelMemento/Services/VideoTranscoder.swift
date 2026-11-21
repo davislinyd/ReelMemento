@@ -12,6 +12,16 @@ struct TranscodeResult: Sendable {
     /// Per audio track: "passthrough" or "aac".
     var audioModes: [String]
     var targetBitrate: Int
+    /// How HDR metadata was handled; nil for SDR sources.
+    var hdrMetadata: HDRMetadataMode?
+}
+
+/// What happens to per-frame dynamic HDR metadata (Dolby Vision RPU) of an HLG source.
+enum HDRMetadataMode: String, Codable, Sendable {
+    /// The encoder analyses the new frames and writes fresh Dolby Vision metadata.
+    case regenerate
+    /// The decoder attaches the source's per-frame metadata and the encoder keeps it.
+    case preserveOriginal
 }
 
 /// Streams a video through AVAssetReader → VTPixelTransferSession (hardware scaling) →
@@ -19,6 +29,7 @@ struct TranscodeResult: Sendable {
 /// selected codec (prompt §5.3). Pixels are never rotated; the source transform is kept.
 struct VideoTranscoder: Sendable {
     var metadataWriter = MetadataWriter()
+    var hdrMetadataMode: HDRMetadataMode = .regenerate
 
     /// - Parameter onFinalize: called when encoding is done and `finishWriting` starts writing the
     ///   movie header, which is where AVAssetWriter embeds the metadata items.
@@ -34,11 +45,21 @@ struct VideoTranscoder: Sendable {
         let (natural, transform, fps, sourceRate, descs) = try await videoTrack.load(
             .naturalSize, .preferredTransform, .nominalFrameRate, .estimatedDataRate, .formatDescriptions)
 
+        let sourceExt = descs.first.flatMap { CMFormatDescriptionGetExtensions($0) as? [String: Any] } ?? [:]
+        let isHLG = (sourceExt[kCMFormatDescriptionExtension_TransferFunction as String] as? String)
+            == (kCVImageBufferTransferFunction_ITU_R_2100_HLG as String)
+        if isHLG && profile.codec != .hevc {
+            throw ReelMementoError.unsupportedFormat(String(localized: "H.264 can't store HDR. Choose HEVC to keep HDR."))
+        }
+        // HLG stays 10-bit end to end; SDR uses 8-bit.
+        let pixelFormat = isHLG ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        let hdrMode: HDRMetadataMode? = isHLG ? hdrMetadataMode : nil
+
         let target = VideoGeometry.targetNaturalSize(natural: natural, transform: transform, preset: profile.resolution)
         let outTransform = VideoGeometry.scaledTransform(transform, from: natural, to: target)
         let display = VideoGeometry.displaySize(natural: target, transform: outTransform)
         let bitrate = Self.targetBitrate(width: Int(target.width), height: Int(target.height), fps: Double(fps),
-                                         codec: profile.codec, sourceBitrate: Double(sourceRate))
+                                         codec: profile.codec, sourceBitrate: Double(sourceRate), hdr: isHLG)
         let plan = try await metadataWriter.plan(for: asset)
 
         // Reader
@@ -46,9 +67,13 @@ struct VideoTranscoder: Sendable {
         do { reader = try AVAssetReader(asset: asset) } catch {
             throw ReelMementoError.corruptSource(error.localizedDescription)
         }
-        let videoOut = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
-        ])
+        var readerSettings: [String: Any] = [kCVPixelBufferPixelFormatTypeKey as String: pixelFormat]
+        if hdrMode == .preserveOriginal {
+            readerSettings[AVVideoDecompressionPropertiesKey] = [
+                kVTDecompressionPropertyKey_PropagatePerFrameHDRDisplayMetadata as String: true,
+            ]
+        }
+        let videoOut = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: readerSettings)
         videoOut.alwaysCopiesSampleData = false
         guard reader.canAdd(videoOut) else { throw ReelMementoError.corruptSource("reader cannot add video output") }
         reader.add(videoOut)
@@ -63,8 +88,8 @@ struct VideoTranscoder: Sendable {
         writer.metadata = plan.assetItems
 
         let videoSettings = Self.videoSettings(codec: profile.codec, size: target, bitrate: bitrate, fps: Double(fps),
-                                               format: descs.first)
-        // Never fall back silently to another codec (prompt §5.3).
+                                               format: descs.first, hdrMetadata: hdrMode)
+        // Never fall back silently to another codec or to SDR (prompt §5.3).
         guard writer.canApply(outputSettings: videoSettings, forMediaType: .video) else {
             throw ReelMementoError.codecUnavailable(profile.codec)
         }
@@ -75,7 +100,7 @@ struct VideoTranscoder: Sendable {
         guard writer.canAdd(videoIn) else { throw ReelMementoError.codecUnavailable(profile.codec) }
         writer.add(videoIn)
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: videoIn, sourcePixelBufferAttributes: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+            kCVPixelBufferPixelFormatTypeKey as String: pixelFormat,
             kCVPixelBufferWidthKey as String: Int(target.width),
             kCVPixelBufferHeightKey as String: Int(target.height),
             kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
@@ -182,10 +207,12 @@ struct VideoTranscoder: Sendable {
         return TranscodeResult(
             outputURL: output,
             encodedWidth: Int(target.width), encodedHeight: Int(target.height),
-            expectation: .init(displayWidth: Int(display.width), displayHeight: Int(display.height), codec: profile.codec),
+            expectation: .init(displayWidth: Int(display.width), displayHeight: Int(display.height), codec: profile.codec,
+                              hdrMetadata: hdrMode),
             writeDecisions: plan.decisions,
             audioModes: audioModes,
-            targetBitrate: bitrate
+            targetBitrate: bitrate,
+            hdrMetadata: hdrMode
         )
     }
 
@@ -194,8 +221,10 @@ struct VideoTranscoder: Sendable {
     /// Bits-per-pixel heuristic (HEVC ≈ 0.10, H.264 ≈ 0.16 bpp at 30 fps; frame rates above 30 add
     /// half their extra cost). Capped at 90 % of the source bitrate so a re-encode never inflates
     /// the stream; whether the *file* got smaller is still checked from real sizes afterwards.
-    static func targetBitrate(width: Int, height: Int, fps: Double, codec: OutputCodec, sourceBitrate: Double) -> Int {
-        let bpp = codec == .hevc ? 0.10 : 0.16
+    /// 10-bit HDR gets 25 % more bits so highlight gradients don't band.
+    static func targetBitrate(width: Int, height: Int, fps: Double, codec: OutputCodec, sourceBitrate: Double,
+                              hdr: Bool = false) -> Int {
+        let bpp = (codec == .hevc ? 0.10 : 0.16) * (hdr ? 1.25 : 1)
         let f = fps > 0 ? fps : 30
         let effectiveFPS = f <= 30 ? f : 30 + (f - 30) * 0.5
         var rate = Double(width * height) * effectiveFPS * bpp
@@ -204,14 +233,20 @@ struct VideoTranscoder: Sendable {
     }
 
     static func videoSettings(codec: OutputCodec, size: CGSize, bitrate: Int, fps: Double,
-                              format: CMFormatDescription?) -> [String: Any] {
+                              format: CMFormatDescription?, hdrMetadata: HDRMetadataMode? = nil) -> [String: Any] {
+        let hdr = hdrMetadata != nil
         var compression: [String: Any] = [
             AVVideoAverageBitRateKey: bitrate,
             AVVideoExpectedSourceFrameRateKey: fps > 0 ? fps : 30,
             AVVideoProfileLevelKey: codec == .hevc
-                ? kVTProfileLevel_HEVC_Main_AutoLevel as String
+                ? (hdr ? kVTProfileLevel_HEVC_Main10_AutoLevel : kVTProfileLevel_HEVC_Main_AutoLevel) as String
                 : AVVideoProfileLevelH264HighAutoLevel,
         ]
+        if let hdrMetadata {
+            // Auto: VideoToolbox inserts Dolby Vision metadata for HLG output where the device supports it.
+            compression[kVTCompressionPropertyKey_HDRMetadataInsertionMode as String] = kVTHDRMetadataInsertionMode_Auto as String
+            compression[kVTCompressionPropertyKey_PreserveDynamicHDRMetadata as String] = hdrMetadata == .preserveOriginal
+        }
         if codec == .h264 { compression[AVVideoH264EntropyModeKey] = AVVideoH264EntropyModeCABAC }
         var settings: [String: Any] = [
             AVVideoCodecKey: codec == .hevc ? AVVideoCodecType.hevc : AVVideoCodecType.h264,

@@ -41,6 +41,7 @@ final class TranscodingIntegrationTests: XCTestCase {
         var rows = MetadataValidator(policy: policy).compareFiles(
             source: source, output: output, expectation: result.expectation, decisions: result.writeDecisions)
         rows.append(await PlaybackVerifier().verify(fileURL: out, expectation: result.expectation, level: .file, policy: policy))
+        rows.append(await LuminanceProbe().compare(source: src, output: out, level: .file, policy: policy))
         let verdict = policy.evaluate(rows)
         let problems = rows.filter { !$0.status.isAcceptable }.map { "\($0.field.rawValue)[\($0.key ?? "")]=\($0.status.rawValue) \($0.detail ?? "")" }
         if !problems.isEmpty { print("Non-acceptable rows for \(fixture.rawValue):\n" + problems.joined(separator: "\n")) }
@@ -110,10 +111,28 @@ final class TranscodingIntegrationTests: XCTestCase {
         XCTAssertEqual(o.verdict, .passed)
     }
 
-    func testHDRSourceIsClassifiedUnsupported() async throws {
+    func testHLGSourceStaysTenBitHLGWithHEVC() async throws {
+        let o = try await run(.hdrHLG4K, .default)
+        let src = try XCTUnwrap(o.source.video), out = try XCTUnwrap(o.output.video)
+        print("HDR source: \(src.dynamicRangeDescription)  output: \(out.dynamicRangeDescription)  bitrate \(o.result.targetBitrate)")
+        print("luminance: \(o.row(.luminance)?.original ?? "-") → \(o.row(.luminance)?.converted ?? "-") \(o.row(.luminance)?.detail ?? "")")
+        XCTAssertTrue(src.isHLG)
+        XCTAssertEqual(src.bitDepth, 10)
+        XCTAssertTrue(out.isHLG)
+        XCTAssertEqual(out.bitDepth, 10)
+        XCTAssertEqual(out.colorPrimaries, src.colorPrimaries)
+        XCTAssertEqual(o.row(.hdr)?.status, .preserved)
+        XCTAssertTrue(o.row(.hdr)?.required == true)
+        XCTAssertEqual(o.row(.luminance)?.status, .preserved)
+        XCTAssertEqual(o.result.hdrMetadata, .regenerate)
+        XCTAssertEqual(o.output.video?.displayWidth, 1920)
+        XCTAssertNotEqual(o.verdict, .failed)
+    }
+
+    func testHLGSourceIsRejectedForH264() async throws {
         let snapshot = try await MetadataReader().read(fileURL: try Fixture.hdrHLG4K.url())
-        XCTAssertTrue(snapshot.video?.isHDR == true)
-        XCTAssertNotNil(FormatInspector.unsupportedReason(snapshot: snapshot))
+        XCTAssertNotNil(FormatInspector.unsupportedReason(snapshot: snapshot, codec: .h264))
+        XCTAssertNil(FormatInspector.unsupportedReason(snapshot: snapshot, codec: .hevc))
     }
 
     func testCancellationLeavesSourceUntouchedAndRemovesOutput() async throws {

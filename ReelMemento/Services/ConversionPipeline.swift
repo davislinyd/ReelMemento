@@ -34,6 +34,7 @@ struct ConversionPipeline: ConversionPipelineProtocol {
     var saver = VideoSaveService()
     var storage = StorageMonitor()
     var playback = PlaybackVerifier()
+    var luminance = LuminanceProbe()
     /// DEBUG fixture mode restricts processing to the synthetic test assets.
     var isSourceAllowed: @Sendable (String) -> Bool = { _ in true }
 
@@ -74,7 +75,7 @@ struct ConversionPipeline: ConversionPipelineProtocol {
         } catch {
             throw ReelMementoError.corruptSource(error.localizedDescription)
         }
-        if let reason = FormatInspector.unsupportedReason(snapshot: source) {
+        if let reason = FormatInspector.unsupportedReason(snapshot: source, codec: job.profile.codec) {
             throw ReelMementoError.unsupportedFormat(reason)
         }
         var report = MetadataVerificationReport(
@@ -89,7 +90,7 @@ struct ConversionPipeline: ConversionPipelineProtocol {
                                                          preset: job.profile.resolution)
             let bitrate = VideoTranscoder.targetBitrate(width: Int(target.width), height: Int(target.height),
                                                         fps: v.nominalFrameRate, codec: job.profile.codec,
-                                                        sourceBitrate: v.estimatedDataRate)
+                                                        sourceBitrate: v.estimatedDataRate, hdr: v.isHLG)
             try storage.ensureSpace(required: StorageMonitor.requiredBytes(
                 sourceDownload: 0, estimatedOutput: StorageMonitor.estimatedOutputBytes(duration: source.durationSeconds, bitrate: bitrate)))
         }
@@ -114,6 +115,7 @@ struct ConversionPipeline: ConversionPipelineProtocol {
         var rows = MetadataValidator(policy: policy).compareFiles(
             source: source, output: output, expectation: result.expectation, decisions: result.writeDecisions)
         rows.append(await playback.verify(fileURL: outputURL, expectation: result.expectation, level: .file, policy: policy))
+        rows.append(await luminance.compare(source: exported.fileURL, output: outputURL, level: .file, policy: policy))
         report.output = output
         report.outputFileSize = output.fileSize
         report.results = rows
@@ -168,6 +170,11 @@ struct ConversionPipeline: ConversionPipelineProtocol {
             rows += validator.compareFiles(source: report.source, output: imported, expectation: expectation,
                                            decisions: decisions, level: .importedFile)
             rows.append(await playback.verify(fileURL: importedURL, expectation: expectation, level: .importedFile, policy: policy))
+            // The original stays in the work dir until the job finishes (absent only in odd recovery cases).
+            if let sourceURL = (try? FileManager.default.contentsOfDirectory(at: workDir, includingPropertiesForKeys: nil))?
+                .first(where: { $0.deletingPathExtension().lastPathComponent == "source" }) {
+                rows.append(await luminance.compare(source: sourceURL, output: importedURL, level: .importedFile, policy: policy))
+            }
             try? FileManager.default.removeItem(at: importedURL)
         } catch {
             rows.append(.init(level: .importedFile, field: .playback, key: nil, required: true, status: .unverifiable,

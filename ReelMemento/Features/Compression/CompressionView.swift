@@ -20,6 +20,13 @@ struct CompressionView: View {
     @State private var profile: CompressionProfile = .default
     @State private var codecAvailable: [OutputCodec: Bool] = [:]
     @State private var preflight: [String: String] = [:]   // assetID → unsupported reason
+    @State private var quality: [String: [QualityWarning]] = [:]   // assetID → expected quality issues
+    @State private var qualityUnchecked = 0                        // originals only in iCloud
+    @State private var confirmQuality = false
+
+    private struct QualityKey: Equatable {
+        var selection: Set<String>; var resolution: ResolutionPreset; var codec: OutputCodec
+    }
 
     var body: some View {
         Form {
@@ -35,6 +42,15 @@ struct CompressionView: View {
                         ForEach(preflight.sorted(by: { $0.key < $1.key }), id: \.key) { _, reason in
                             Text(reason).font(.footnote).foregroundStyle(.secondary)
                         }
+                    }
+                    if !quality.isEmpty {
+                        Label("\(quality.count) videos may lose noticeable quality.", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                        ForEach(qualityLines, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+                    }
+                    if qualityUnchecked > 0 {
+                        Text("\(qualityUnchecked) videos are stored in iCloud; their quality can only be checked after download.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
                     Button("Clear Selection", role: .destructive) { model.selection.removeAll() }
                 }
@@ -80,7 +96,7 @@ struct CompressionView: View {
                 LabeledContent("Processing", value: String(localized: "On this iPhone, one video at a time"))
                 LabeledContent("Result", value: String(localized: "New video in Photos"))
                 Button {
-                    start()
+                    if quality.isEmpty { start() } else { confirmQuality = true }
                 } label: {
                     Label("Start Compression", systemImage: "play.fill").frame(maxWidth: .infinity)
                 }
@@ -89,6 +105,15 @@ struct CompressionView: View {
             }
         }
         .navigationTitle("Compress")
+        .alert("Quality may drop noticeably", isPresented: $confirmQuality) {
+            Button("Compress Anyway") { start() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(qualityLines.joined(separator: "\n\n"))
+        }
+        .task(id: QualityKey(selection: model.selection, resolution: profile.resolution, codec: profile.codec)) {
+            await refreshQuality()
+        }
         .onAppear {
             profile = settings.profile
             refreshPreflight()
@@ -110,6 +135,32 @@ struct CompressionView: View {
             }
         }
         preflight = result
+    }
+
+    private var qualityLines: [String] {
+        quality.sorted { $0.key < $1.key }.flatMap { id, warnings in
+            let name = model.library.originalResourceInfo(for: id)?.filename ?? String(localized: "Video")
+            return warnings.map { "\(name): \($0.message)" }
+        }
+    }
+
+    /// Reads only locally available originals (no network); iCloud-only items are counted instead.
+    private func refreshQuality() async {
+        var result: [String: [QualityWarning]] = [:]
+        var unchecked = 0
+        for id in model.selection where preflight[id] == nil {
+            guard let asset = await model.library.originalAVAsset(for: id),
+                  let track = try? await asset.loadTracks(withMediaType: .video).first,
+                  let video = try? await MetadataReader.videoInfo(track) else {
+                unchecked += 1
+                continue
+            }
+            let warnings = QualityAdvisor.assess(video: video, profile: profile)
+            if !warnings.isEmpty { result[id] = warnings }
+        }
+        guard !Task.isCancelled else { return }
+        quality = result
+        qualityUnchecked = unchecked
     }
 
     private func start() {

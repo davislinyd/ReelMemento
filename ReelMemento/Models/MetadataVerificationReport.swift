@@ -15,6 +15,8 @@ enum MetadataField: String, Codable, CaseIterable, Sendable {
     case frameRate
     case audioTracks
     case hdr
+    case dolbyVision
+    case luminance
     case timedMetadataTracks
     case playback
     case additionalMetadata

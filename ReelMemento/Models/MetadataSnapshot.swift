@@ -1,3 +1,4 @@
+import CoreVideo
 import Foundation
 
 /// A geographic position as recorded by the source. `rawISO6709` keeps the exact source string so
@@ -32,6 +33,46 @@ struct VideoTrackInfo: Codable, Hashable, Sendable {
     var yCbCrMatrix: String?
     var isHDR: Bool
     var isDolbyVision: Bool
+    /// Luma bit depth when the format records it (HEVC `hvcC` or the format extension).
+    var bitDepth: Int? = nil
+    /// Dolby Vision configuration record (`dvcC`/`dvvC`), when present.
+    var dolbyVision: DolbyVisionConfig? = nil
+
+    var isHLG: Bool { transferFunction == (kCVImageBufferTransferFunction_ITU_R_2100_HLG as String) }
+    var isPQ: Bool { transferFunction == (kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String) }
+
+    /// e.g. "HLG · BT.2020 · 10-bit · Dolby Vision 8.4" — used in reports.
+    var dynamicRangeDescription: String {
+        var parts: [String] = [isHLG ? "HLG" : (isPQ ? "PQ" : "SDR")]
+        if let colorPrimaries { parts.append(colorPrimaries.replacingOccurrences(of: "ITU_R_", with: "BT.")) }
+        if let bitDepth { parts.append("\(bitDepth)-bit") }
+        if let dolbyVision { parts.append("Dolby Vision \(dolbyVision.profile).\(dolbyVision.compatibilityID)") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// Parsed Dolby Vision decoder configuration record (ETSI GS CCM 001 / Dolby spec).
+struct DolbyVisionConfig: Codable, Hashable, Sendable {
+    var profile: Int
+    var level: Int
+    var rpuPresent: Bool
+    var compatibilityID: Int      // 4 = HLG-compatible base layer (iPhone profile 8.4)
+
+    init(profile: Int, level: Int, rpuPresent: Bool, compatibilityID: Int) {
+        self.profile = profile; self.level = level; self.rpuPresent = rpuPresent; self.compatibilityID = compatibilityID
+    }
+
+    init?(record data: Data) {
+        guard data.count >= 5 else { return nil }
+        let b = [UInt8](data.prefix(5))
+        profile = Int(b[2] >> 1)
+        level = Int((b[2] & 0x01) << 5 | (b[3] >> 3))
+        rpuPresent = (b[3] & 0x04) != 0
+        compatibilityID = Int(b[4] >> 4)
+    }
+
+    /// Profile 8.4: HEVC base layer that is plain HLG, so it can be re-encoded as HLG.
+    var isHLGCompatible: Bool { profile == 8 && compatibilityID == 4 }
 }
 
 struct AudioTrackInfo: Codable, Hashable, Sendable {

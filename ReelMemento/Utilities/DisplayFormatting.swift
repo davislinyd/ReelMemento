@@ -96,6 +96,8 @@ extension MetadataField {
         case .frameRate: "Frame rate"
         case .audioTracks: "Audio"
         case .hdr: "Dynamic range"
+        case .dolbyVision: "Dolby Vision"
+        case .luminance: "Brightness (sampled frames)"
         case .timedMetadataTracks: "Timed metadata tracks"
         case .playback: "Playback"
         case .additionalMetadata: "Other metadata"

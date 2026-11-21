@@ -22,7 +22,12 @@ final class FixtureHarness {
     static let shared = FixtureHarness()
 
     struct Manifest: Codable {
-        struct Entry: Codable { var filename: String; var localIdentifier: String }
+        struct Entry: Codable {
+            var filename: String
+            var localIdentifier: String
+            /// A throwaway clip the developer recorded for HDR testing (not a synthetic fixture).
+            var isUserClip: Bool? = nil
+        }
         var assets: [Entry] = []
         var outputs: [String] = []
     }
@@ -38,7 +43,9 @@ final class FixtureHarness {
     nonisolated static let albumTitle = "ReelMemento Test Fixtures"
 
     func handleLaunch(model: AppModel) async {
-        if UserDefaults.standard.bool(forKey: "RMRunFixtureSuite") {
+        if UserDefaults.standard.bool(forKey: "RMDolbyVisionProbe") {
+            await runDolbyVisionProbe(model: model)
+        } else if UserDefaults.standard.bool(forKey: "RMRunFixtureSuite") {
             await runSuite(model: model)
         }
     }
@@ -58,6 +65,7 @@ final class FixtureHarness {
             status = "No fixtures in Documents/Fixtures. Copy the output of Scripts/make_fixtures.sh first."
             return
         }
+        if UserDefaults.standard.bool(forKey: "RMAdoptTestClip") { adoptTestClip(model: model) }
         // Drop manifest entries whose asset no longer exists.
         manifest.assets.removeAll { model.library.asset(for: $0.localIdentifier) == nil }
         var imported = 0
@@ -72,7 +80,7 @@ final class FixtureHarness {
                 status = "Import failed for \(file.lastPathComponent): \(error.localizedDescription)"
             }
         }
-        await Self.addToTestAlbum(ids: manifest.assets.map(\.localIdentifier))
+        await Self.addToTestAlbum(ids: manifest.assets.filter { $0.isUserClip != true }.map(\.localIdentifier))
         saveManifest()
         model.fixtureGuard.setAllowed(Set(manifest.assets.map(\.localIdentifier)))
         model.libraryRevision += 1
@@ -114,6 +122,30 @@ final class FixtureHarness {
             request?.addAssets(assets)
         }
     }
+
+    // MARK: Test clip
+
+    /// Adopts the developer's throwaway HDR test clip: the NEWEST video visible to the app that is
+    /// not a fixture or an output, and only if it is about 10 seconds long. Anything else is refused.
+    /// Under Limited access the developer adds exactly that clip to the selection.
+    func adoptTestClip(model: AppModel) {
+        guard !manifest.assets.contains(where: { $0.isUserClip == true }) else { return }
+        let known = Set(manifest.assets.map(\.localIdentifier) + manifest.outputs)
+        guard let newest = model.library.fetchVideos(newestFirst: true).first(where: { !known.contains($0.id) }) else {
+            status = "No test clip visible. Add the 10 s clip to the app's photo selection."
+            return
+        }
+        guard (9.0...11.0).contains(newest.duration) else {
+            status = String(format: "Newest video is %.1f s, not the ~10 s test clip; not adopted.", newest.duration)
+            return
+        }
+        manifest.assets.append(.init(filename: "UserTestClip", localIdentifier: newest.id, isUserClip: true))
+        saveManifest()
+        model.fixtureGuard.setAllowed(Set(manifest.assets.map(\.localIdentifier)))
+        model.libraryRevision += 1
+    }
+
+    private var userClipIDs: Set<String> { Set(manifest.assets.filter { $0.isUserClip == true }.map(\.localIdentifier)) }
 
     // MARK: Suite
 
@@ -162,6 +194,7 @@ final class FixtureHarness {
         struct Row: Codable { var level, field: String; var key: String?; var required: Bool; var status: String
                               var original, converted, detail: String? }
         struct JobEntry: Codable {
+            var isUserClip: Bool
             var fixture: String?; var profile: CompressionProfile; var state: String
             var error: JobError?; var unsupportedReason: String?; var outcome: String?
             var originalBytes: Int64?; var outputBytes: Int64?; var bytesSaved: Int64?
@@ -171,15 +204,22 @@ final class FixtureHarness {
             var device: String; var systemVersion: String; var startedAt: Date; var finishedAt: Date
             var note: String?; var jobs: [JobEntry]
         }
+        let userClips = userClipIDs
         let entries = jobs.map { j in
-            JobEntry(fixture: j.sourceFilename, profile: j.profile, state: j.state.rawValue, error: j.error,
+            let isClip = userClips.contains(j.sourceAssetID)
+            return JobEntry(isUserClip: isClip, fixture: isClip ? "UserTestClip" : j.sourceFilename, profile: j.profile, state: j.state.rawValue, error: j.error,
                      unsupportedReason: j.unsupportedReason, outcome: j.report?.outcome?.rawValue,
                      originalBytes: j.report?.originalFileSize, outputBytes: j.report?.outputFileSize,
                      bytesSaved: j.report?.bytesSaved, outputAssetCreated: j.outputAssetID != nil,
                      elapsedSeconds: j.updatedAt.timeIntervalSince(j.createdAt),
-                     rows: (j.report?.results ?? []).map {
-                         Row(level: $0.level.rawValue, field: $0.field.rawValue, key: $0.key, required: $0.required,
-                             status: $0.status.rawValue, original: $0.original, converted: $0.converted, detail: $0.detail)
+                     rows: (j.report?.results ?? []).map { r in
+                         // The developer's own clip carries their real location: never write it out.
+                         let redact = isClip && Self.isLocationRow(r)
+                         return Row(level: r.level.rawValue, field: r.field.rawValue, key: r.key, required: r.required,
+                                    status: r.status.rawValue,
+                                    original: redact ? r.original.map { _ in "[redacted]" } : r.original,
+                                    converted: redact ? r.converted.map { _ in "[redacted]" } : r.converted,
+                                    detail: redact ? nil : r.detail)
                      })
         }
         // Device model only — never the user-assigned device name.
@@ -191,10 +231,138 @@ final class FixtureHarness {
         try? encoder.encode(suite).write(to: reportURL, options: .atomic)
     }
 
+    static func isLocationRow(_ r: MetadataComparisonResult) -> Bool {
+        if [.location, .altitude, .photosLocation].contains(r.field) { return true }
+        let key = (r.key ?? "").lowercased()
+        return key.contains("location") || key.contains("xyz") || key.contains("gps")
+    }
+
     private static func hardwareModel() -> String {
         var info = utsname()
         uname(&info)
         return withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+    }
+
+    // MARK: Dolby Vision probe (no Photos writes)
+
+    struct ProbeVariant: Codable {
+        var mode: String
+        var error: String?
+        var outputBytes: Int64?
+        var dynamicRange: String?
+        var hdrStatus: String?
+        var hdrDetail: String?
+        var dolbyVisionStatus: String?
+        var luminanceStatus: String?
+        var luminance: String?
+        var luminanceDetail: String?
+        var rpu: DolbyVisionRPU.Comparison?
+        var seconds: Double
+    }
+    struct ProbeReport: Codable {
+        var device: String; var systemVersion: String; var note: String?
+        var sourceDynamicRange: String?; var sourceCodec: String?; var sourceSize: String?
+        var sourceFPS: Double?; var sourceBitrate: Double?; var sourceBytes: Int64?; var durationSeconds: Double?
+        var sourceLuminance: String?
+        var variants: [ProbeVariant]
+        /// Fraction of frames whose RPU is byte-identical between the two variants.
+        var variantsIdenticalRatio: Double?
+    }
+
+    /// Transcodes the adopted test clip twice (regenerate vs. preserve original Dolby Vision
+    /// metadata) into a temporary folder, compares per-frame RPUs and brightness, writes
+    /// Documents/dv_probe_report.json and deletes the temporary files. Nothing is saved to Photos.
+    func runDolbyVisionProbe(model: AppModel) async {
+        isRunning = true
+        defer { isRunning = false }
+        model.selectedTab = .activity
+        status = "Probing…"
+        let auth = await model.library.requestAuthorization()
+        guard auth == .authorized || auth == .limited else { status = "Probe finished: no Photos access"; return }
+        adoptTestClip(model: model)
+        guard let clip = manifest.assets.first(where: { $0.isUserClip == true }),
+              model.library.asset(for: clip.localIdentifier) != nil else {
+            writeProbe(ProbeReport(device: Self.hardwareModel(), systemVersion: UIDevice.current.systemVersion,
+                                   note: status, variants: []))
+            status = "Probe finished: no test clip (\(status))"
+            return
+        }
+        let report = await Self.probe(assetID: clip.localIdentifier, device: Self.hardwareModel(),
+                                      system: UIDevice.current.systemVersion)
+        writeProbe(report)
+        let summary = report.variants.map { "\($0.mode): rpu \($0.rpu.map { String(format: "%.0f%%", $0.identicalRatio * 100) } ?? "-")" }
+        status = "Probe finished: " + (report.note ?? summary.joined(separator: ", "))
+    }
+
+    private func writeProbe(_ report: ProbeReport) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try? encoder.encode(report).write(to: documents.appendingPathComponent("dv_probe_report.json"), options: .atomic)
+    }
+
+    private nonisolated static func probe(assetID: String, device: String, system: String) async -> ProbeReport {
+        var report = ProbeReport(device: device, systemVersion: system, variants: [])
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dv-probe-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let exported = try await AssetResourceLoader().exportOriginal(assetID: assetID, to: dir) { _ in }
+            let source = try await MetadataReader().read(fileURL: exported.fileURL)
+            report.sourceDynamicRange = source.video?.dynamicRangeDescription
+            report.sourceCodec = source.video?.codec
+            report.sourceSize = source.video.map { "\($0.displayWidth)×\($0.displayHeight)" }
+            report.sourceFPS = source.video?.nominalFrameRate
+            report.sourceBitrate = source.video?.estimatedDataRate
+            report.sourceBytes = source.fileSize
+            report.durationSeconds = source.durationSeconds
+            if let reason = FormatInspector.unsupportedReason(snapshot: source, codec: .hevc) {
+                report.note = "Unsupported: \(reason)"
+                return report
+            }
+            let sourceRPU = try await DolbyVisionRPU.extract(fileURL: exported.fileURL)
+            let validator = MetadataValidator(policy: MetadataPreservationPolicy(strictMode: true))
+            var outputs: [HDRMetadataMode: [Int64: Data?]] = [:]
+            for mode in [HDRMetadataMode.regenerate, .preserveOriginal] {
+                let started = Date()
+                var v = ProbeVariant(mode: mode.rawValue, seconds: 0)
+                let out = dir.appendingPathComponent("\(mode.rawValue).mov")
+                do {
+                    var transcoder = VideoTranscoder()
+                    transcoder.hdrMetadataMode = mode
+                    _ = try await transcoder.transcode(source: exported.fileURL, output: out, profile: .default) { _ in }
+                    let output = try await MetadataReader().read(fileURL: out)
+                    v.outputBytes = output.fileSize
+                    v.dynamicRange = output.video?.dynamicRangeDescription
+                    if let sv = source.video, let ov = output.video {
+                        let hdr = validator.compareDynamicRange(sv, ov)
+                        v.hdrStatus = hdr.0.rawValue
+                        v.hdrDetail = hdr.1
+                        v.dolbyVisionStatus = validator.compareDolbyVision(sv, ov, mode: mode).0.rawValue
+                    }
+                    let lum = await LuminanceProbe().compare(source: exported.fileURL, output: out, level: .file,
+                                                             policy: MetadataPreservationPolicy(strictMode: true))
+                    v.luminanceStatus = lum.status.rawValue
+                    report.sourceLuminance = lum.original
+                    v.luminance = lum.converted
+                    v.luminanceDetail = lum.detail
+                    let rpu = try await DolbyVisionRPU.extract(fileURL: out)
+                    outputs[mode] = rpu
+                    v.rpu = DolbyVisionRPU.compare(source: sourceRPU, output: rpu)
+                } catch {
+                    v.error = String(describing: error)
+                }
+                v.seconds = Date().timeIntervalSince(started)
+                try? FileManager.default.removeItem(at: out)
+                report.variants.append(v)
+            }
+            if let a = outputs[.regenerate], let b = outputs[.preserveOriginal] {
+                let c = DolbyVisionRPU.compare(source: a, output: b)
+                report.variantsIdenticalRatio = c.identicalRatio
+            }
+        } catch {
+            report.note = "Probe failed: \(error)"
+        }
+        return report
     }
 
     // MARK: Cleanup

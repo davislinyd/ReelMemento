@@ -119,7 +119,7 @@ final class FixtureGuard: Sendable {
 
     static var isRequestedByLaunchArguments: Bool {
         #if DEBUG
-        UserDefaults.standard.bool(forKey: "RMFixtureMode") || UserDefaults.standard.bool(forKey: "RMRunFixtureSuite")
+        ["RMFixtureMode", "RMRunFixtureSuite", "RMDolbyVisionProbe"].contains { UserDefaults.standard.bool(forKey: $0) }
         #else
         false
         #endif

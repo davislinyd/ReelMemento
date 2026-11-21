@@ -42,22 +42,32 @@ final class ReliabilityTests: XCTestCase {
     }
 
     func testFormatInspectorRejectsSpecialFormats() {
-        func snap(codec: String, hdr: Bool = false, dv: Bool = false, videos: Int = 1) -> MetadataSnapshot {
+        func snap(codec: String, hdr: Bool = false, dv: Bool = false, videos: Int = 1,
+                  transfer: String? = nil, dvConfig: DolbyVisionConfig? = nil) -> MetadataSnapshot {
             MetadataSnapshot(capturedAt: Date(), sourceAssetIdentifier: nil, filename: nil, containerType: nil, fileSize: nil,
                              captureDate: nil, captureDateRaw: nil, captureUTCOffsetSeconds: nil, location: nil, locationRaw: nil,
                              make: nil, model: nil, software: nil, durationSeconds: 1,
                              video: VideoTrackInfo(codec: codec, naturalWidth: 1920, naturalHeight: 1080, displayWidth: 1920,
                                                    displayHeight: 1080, rotationDegrees: 0, transform: .identity, nominalFrameRate: 30,
                                                    minFrameDurationSeconds: nil, estimatedDataRate: 0, colorPrimaries: nil,
-                                                   transferFunction: nil, yCbCrMatrix: nil, isHDR: hdr, isDolbyVision: dv),
+                                                   transferFunction: transfer, yCbCrMatrix: nil, isHDR: hdr, isDolbyVision: dv,
+                                                   bitDepth: hdr ? 10 : 8, dolbyVision: dvConfig),
                              videoTrackCount: videos, audioTracks: [], timedMetadataTrackCount: 0, otherTrackCount: 0,
                              metadataItems: [], photos: nil)
         }
         XCTAssertNil(FormatInspector.unsupportedReason(snapshot: snap(codec: "hvc1")))
         XCTAssertNil(FormatInspector.unsupportedReason(snapshot: snap(codec: "avc1")))
         XCTAssertNotNil(FormatInspector.unsupportedReason(snapshot: snap(codec: "apch")))           // ProRes
-        XCTAssertNotNil(FormatInspector.unsupportedReason(snapshot: snap(codec: "hvc1", hdr: true)))
-        XCTAssertNotNil(FormatInspector.unsupportedReason(snapshot: snap(codec: "hvc1", hdr: true, dv: true)))
+        let hlg = kCVImageBufferTransferFunction_ITU_R_2100_HLG as String
+        let pq = kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String
+        let dv84 = DolbyVisionConfig(profile: 8, level: 5, rpuPresent: true, compatibilityID: 4)
+        let dv5 = DolbyVisionConfig(profile: 5, level: 5, rpuPresent: true, compatibilityID: 0)
+        XCTAssertNil(FormatInspector.unsupportedReason(snapshot: snap(codec: "hvc1", hdr: true, transfer: hlg), codec: .hevc))
+        XCTAssertNotNil(FormatInspector.unsupportedReason(snapshot: snap(codec: "hvc1", hdr: true, transfer: hlg), codec: .h264))
+        XCTAssertNil(FormatInspector.unsupportedReason(snapshot: snap(codec: "hvc1", hdr: true, dv: true, transfer: hlg, dvConfig: dv84)))
+        XCTAssertNotNil(FormatInspector.unsupportedReason(snapshot: snap(codec: "dvh1", hdr: true, dv: true, transfer: pq, dvConfig: dv5)))
+        XCTAssertNotNil(FormatInspector.unsupportedReason(snapshot: snap(codec: "hvc1", hdr: true, transfer: pq)))
+        XCTAssertNotNil(FormatInspector.unsupportedReason(snapshot: snap(codec: "hvc1", hdr: true, dv: true)))   // DV without record
         XCTAssertNotNil(FormatInspector.unsupportedReason(snapshot: snap(codec: "avc1", videos: 2)))
         XCTAssertNotNil(FormatInspector.unsupportedReason(snapshot: snap(codec: "mp4v")))
         XCTAssertNotNil(FormatInspector.unsupportedReason(mediaSubtypes: .videoHighFrameRate))
@@ -101,5 +111,41 @@ final class ReliabilityTests: XCTestCase {
         let error = ReelMementoError.outputNotSmaller(original: 263_279, output: 314_981)
         XCTAssertEqual(error.code, "outputNotSmaller")
         XCTAssertFalse(error.userMessage.isEmpty)
+    }
+
+    func testDolbyVisionRecordParsing() {
+        // dvcC of an iPhone 15 Pro recording: version 1.0, profile 8, level 5? → bytes 01 00 10 2D 40 …
+        let record = Data([0x01, 0x00, 0x10, 0x2D, 0x40, 0, 0, 0])
+        let dv = DolbyVisionConfig(record: record)
+        XCTAssertEqual(dv?.profile, 8)
+        XCTAssertEqual(dv?.level, 5)
+        XCTAssertEqual(dv?.rpuPresent, true)
+        XCTAssertEqual(dv?.compatibilityID, 4)
+        XCTAssertEqual(dv?.isHLGCompatible, true)
+    }
+
+    func testQualityAdvisorFlagsRiskyConversions() {
+        func video(w: Int, h: Int, rate: Double, dv: Bool = false) -> VideoTrackInfo {
+            VideoTrackInfo(codec: "hvc1", naturalWidth: w, naturalHeight: h, displayWidth: w, displayHeight: h,
+                           rotationDegrees: 0, transform: .identity, nominalFrameRate: 30, minFrameDurationSeconds: nil,
+                           estimatedDataRate: rate, colorPrimaries: nil,
+                           transferFunction: dv ? kCVImageBufferTransferFunction_ITU_R_2100_HLG as String : nil,
+                           yCbCrMatrix: nil, isHDR: dv, isDolbyVision: dv, bitDepth: dv ? 10 : 8,
+                           dolbyVision: dv ? DolbyVisionConfig(profile: 8, level: 5, rpuPresent: true, compatibilityID: 4) : nil)
+        }
+        // Typical iPhone 4K → 1080p: no warning.
+        XCTAssertEqual(QualityAdvisor.assess(video: video(w: 3840, h: 2160, rate: 45_000_000), profile: .default, hdrMetadataMode: .preserveOriginal), [])
+        // Device case: 1080p at ~1 Mb/s is already below the normal 1080p target.
+        XCTAssertTrue(QualityAdvisor.assess(video: video(w: 1920, h: 1080, rate: 1_050_000), profile: .default).contains {
+            if case .alreadyCompressed = $0 { true } else { false } })
+        // 4K → 720p is a large downscale.
+        var p720 = CompressionProfile.default; p720.resolution = .p720
+        XCTAssertTrue(QualityAdvisor.assess(video: video(w: 3840, h: 2160, rate: 45_000_000), profile: p720).contains(
+            .largeDownscale(from: "3840×2160", to: "1280×720")))
+        // Dolby Vision regenerated is announced; preserved is not.
+        XCTAssertTrue(QualityAdvisor.assess(video: video(w: 3840, h: 2160, rate: 45_000_000, dv: true), profile: .default,
+                                            hdrMetadataMode: .regenerate).contains(.dolbyVisionRegenerated))
+        XCTAssertFalse(QualityAdvisor.assess(video: video(w: 3840, h: 2160, rate: 45_000_000, dv: true), profile: .default,
+                                             hdrMetadataMode: .preserveOriginal).contains(.dolbyVisionRegenerated))
     }
 }

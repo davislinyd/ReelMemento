@@ -11,7 +11,8 @@ struct MetadataPreservationPolicy: Codable, Hashable, Sendable {
     ]
     /// Fatal in every mode: audio loss (§5.5), an undecodable or wrongly oriented output, and an
     /// output whose codec/resolution differs from what the user selected (§5.3: never silently switch).
-    static let alwaysRequiredFields: Set<MetadataField> = [.audioTracks, .playback, .orientation, .videoCodec, .resolution]
+    /// HDR is always required: an HDR source must never be silently delivered as SDR.
+    static let alwaysRequiredFields: Set<MetadataField> = [.audioTracks, .playback, .orientation, .videoCodec, .resolution, .hdr]
 
     func isRequired(_ field: MetadataField) -> Bool {
         if Self.alwaysRequiredFields.contains(field) { return true }

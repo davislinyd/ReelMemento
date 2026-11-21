@@ -103,6 +103,40 @@
         }
       }
     },
+    "%lld videos are stored in iCloud; their quality can only be checked after download.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld videos are stored in iCloud; their quality can only be checked after download."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 部影片儲存在 iCloud，下載後才能檢查畫質。"
+          }
+        }
+      }
+    },
+    "%lld videos may lose noticeable quality.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld videos may lose noticeable quality."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 部影片的畫質可能明顯下降。"
+          }
+        }
+      }
+    },
     "%lld will be skipped as unsupported.": {
       "extractionState": "manual",
       "localizations": {
@@ -392,6 +426,23 @@
         }
       }
     },
+    "Already highly compressed (%@ Mb/s; normal target %@ Mb/s). Compressing again saves little space and can visibly reduce quality.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already highly compressed (%@ Mb/s; normal target %@ Mb/s). Compressing again saves little space and can visibly reduce quality."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原始檔已高度壓縮（%1$@ Mb/s；一般目標 %2$@ Mb/s）。再次壓縮能省下的空間很少，畫質卻可能明顯變差。"
+          }
+        }
+      }
+    },
     "Always kept": {
       "extractionState": "manual",
       "localizations": {
@@ -490,6 +541,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "盡力保留（會回報，非必要）"
+          }
+        }
+      }
+    },
+    "Brightness (sampled frames)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brightness (sampled frames)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "亮度（抽樣畫面）"
           }
         }
       }
@@ -783,6 +851,23 @@
         }
       }
     },
+    "Compress Anyway": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compress Anyway"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍要壓縮"
+          }
+        }
+      }
+    },
     "Compress This Video": {
       "extractionState": "manual",
       "localizations": {
@@ -1038,19 +1123,53 @@
         }
       }
     },
-    "Dolby Vision HDR (converting would discard Dolby Vision metadata)": {
+    "Dolby Vision": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dolby Vision HDR (converting would discard Dolby Vision metadata)"
+            "value": "Dolby Vision"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "杜比視界 HDR（轉檔會遺失杜比視界 metadata）"
+            "value": "杜比視界"
+          }
+        }
+      }
+    },
+    "Dolby Vision metadata will be recreated by the encoder, so bright highlights may look slightly different on Dolby Vision screens.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Vision metadata will be recreated by the encoder, so bright highlights may look slightly different on Dolby Vision screens."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "杜比視界資訊會由編碼器重新產生，在杜比視界螢幕上，亮部可能和原片略有不同。"
+          }
+        }
+      }
+    },
+    "Dolby Vision profile %@ isn't supported yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Vision profile %@ isn't supported yet"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未支援杜比視界 Profile %@"
           }
         }
       }
@@ -1446,6 +1565,23 @@
         }
       }
     },
+    "H.264 can't store HDR. Choose HEVC to keep HDR.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264 can't store HDR. Choose HEVC to keep HDR."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "H.264 無法儲存 HDR。請選擇 HEVC 以保留 HDR。"
+          }
+        }
+      }
+    },
     "HDR and Dolby Vision, ProRes, slow-motion, Cinematic and spatial videos": {
       "extractionState": "manual",
       "localizations": {
@@ -1476,6 +1612,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "HDR 影片（轉成 SDR 需要你的同意，目前尚未提供）"
+          }
+        }
+      }
+    },
+    "HDR10 (PQ) video isn't supported yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HDR10 (PQ) video isn't supported yet"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未支援 HDR10（PQ）影片"
           }
         }
       }
@@ -1578,6 +1731,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "語言"
+          }
+        }
+      }
+    },
+    "Large size reduction (%@ → %@). Fine detail and small text will look softer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large size reduction (%@ → %@). Fine detail and small text will look softer."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解析度大幅縮小（%1$@ → %2$@），細節與小字會變得較模糊。"
           }
         }
       }
@@ -2377,6 +2547,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "處理方式"
+          }
+        }
+      }
+    },
+    "Quality may drop noticeably": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quality may drop noticeably"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "畫質可能明顯下降"
           }
         }
       }

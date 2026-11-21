@@ -25,8 +25,8 @@ enum FormatInspector {
         return nil
     }
 
-    /// Reasons derived from the actual file.
-    static func unsupportedReason(snapshot: MetadataSnapshot) -> String? {
+    /// Reasons derived from the actual file. `codec` is the selected output codec, when known.
+    static func unsupportedReason(snapshot: MetadataSnapshot, codec: OutputCodec? = nil) -> String? {
         guard let video = snapshot.video else {
             return String(localized: "No video track")
         }
@@ -37,14 +37,28 @@ enum FormatInspector {
             return String(localized: "ProRes video")
         }
         if video.isDolbyVision {
-            return String(localized: "Dolby Vision HDR (converting would discard Dolby Vision metadata)")
+            // Only profile 8.4 (iPhone) has a plain HLG base layer that can be re-encoded faithfully.
+            guard let dv = video.dolbyVision, dv.isHLGCompatible else {
+                let name = video.dolbyVision.map { "\($0.profile).\($0.compatibilityID)" } ?? video.codec
+                return String(localized: "Dolby Vision profile \(name) isn't supported yet")
+            }
+        }
+        if video.isPQ {
+            return String(localized: "HDR10 (PQ) video isn't supported yet")
         }
         if video.isHDR {
-            return String(localized: "HDR video (converting to SDR requires your consent and isn't available yet)")
+            guard video.isHLG else {
+                return String(localized: "HDR video (converting to SDR requires your consent and isn't available yet)")
+            }
+            if codec == .h264 {
+                return String(localized: "H.264 can't store HDR. Choose HEVC to keep HDR.")
+            }
         }
-        if !supportedVideoCodecs.contains(video.codec) {
+        if !supportedVideoCodecs.contains(video.codec) && !(video.isDolbyVision && dolbyVisionHEVCCodecs.contains(video.codec)) {
             return String(localized: "Video codec \(video.codec)")
         }
         return nil
     }
+
+    static let dolbyVisionHEVCCodecs: Set<String> = ["dvh1", "dvhe"]
 }

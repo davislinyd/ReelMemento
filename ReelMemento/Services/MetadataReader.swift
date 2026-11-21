@@ -90,6 +90,7 @@ struct MetadataReader: Sendable {
             kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String,
         ]
         let isHDR = isDolbyVision || transfer.map(hdrTransfers.contains) == true
+        let dvRecord = (atoms["dvcC"] ?? atoms["dvvC"] ?? atoms["dvwC"]) as? Data
         let t = AffineTransformValue(transform)
         return VideoTrackInfo(
             codec: codec,
@@ -100,8 +101,21 @@ struct MetadataReader: Sendable {
             minFrameDurationSeconds: minFrame.isValid && minFrame.seconds > 0 ? minFrame.seconds : nil,
             estimatedDataRate: Double(rate),
             colorPrimaries: primaries, transferFunction: transfer, yCbCrMatrix: matrix,
-            isHDR: isHDR, isDolbyVision: isDolbyVision
+            isHDR: isHDR, isDolbyVision: isDolbyVision,
+            bitDepth: bitDepth(ext: ext, atoms: atoms),
+            dolbyVision: dvRecord.flatMap(DolbyVisionConfig.init(record:))
         )
+    }
+
+    /// Bit depth from the format extension, else from the HEVC configuration record
+    /// (`bitDepthLumaMinus8` at byte 17 of `hvcC`). H.264 without the extension is 8-bit.
+    static func bitDepth(ext: [String: Any], atoms: [String: Any]) -> Int? {
+        if let n = ext[kCMFormatDescriptionExtension_BitsPerComponent as String] as? Int { return n }
+        if let hvcC = atoms["hvcC"] as? Data, hvcC.count > 17 {
+            return Int(hvcC[hvcC.startIndex + 17] & 0x07) + 8
+        }
+        if atoms["avcC"] != nil { return 8 }
+        return nil
     }
 
     static func audioInfo(_ track: AVAssetTrack) async throws -> AudioTrackInfo {
