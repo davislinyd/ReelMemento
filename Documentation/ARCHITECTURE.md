@@ -26,7 +26,7 @@ persistence and recovery.
 | (storage check) | `StorageMonitor.ensureSpace` — output estimate × 2 (work file + Photos copy) + margin | nothing |
 | transcoding | AVAssetReader (420v) → VTPixelTransferSession scale → AVAssetWriter `.mov`; audio passthrough (AAC fallback) | temp file deleted |
 | writingMetadata | `writer.metadata` from the `MetadataWriter` plan (every source item gets a decision) | temp file deleted |
-| verifyingFile | Level 1: re-read output, `MetadataValidator.compareFiles`, decode frames (`PlaybackVerifier`) | **failed, nothing imported** |
+| verifyingFile | Level 1: re-read output, `MetadataValidator.compareFiles`, decode frames (`PlaybackVerifier`); then the output must be strictly smaller than the original | **failed, nothing imported** (`fileVerificationFailed` / `outputNotSmaller`) |
 | savingToPhotos | `PHAssetCreationRequest` (creationDate, CLLocation, favorite, albums); checkpoint `savingStartedAt` written **before** the request, `outputAssetID` right after | — |
 | verifyingPhotosAsset | Level 2: PHAsset properties + re-export of the stored resource and a full file comparison | completedWithWarnings |
 | completedVerified / completedWithWarnings / failed / cancelled / unsupported | terminal | work dir removed |

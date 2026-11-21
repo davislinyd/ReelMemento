@@ -123,6 +123,12 @@ struct ConversionPipeline: ConversionPipelineProtocol {
             // Never import a file that failed required checks.
             return PipelineOutcome(state: .failed, report: report, error: JobError(ReelMementoError.fileVerificationFailed))
         }
+        if let original = report.originalFileSize, let compressed = report.outputFileSize,
+           !Self.shouldSave(originalSize: original, outputSize: compressed) {
+            // A copy that saves no space only adds a duplicate to the library.
+            return PipelineOutcome(state: .failed, report: report,
+                                   error: JobError(ReelMementoError.outputNotSmaller(original: original, output: compressed)))
+        }
         try Task.checkCancellation()
 
         // 6. Save to Photos (irreversible; not cancellable from here on).
@@ -180,5 +186,10 @@ struct ConversionPipeline: ConversionPipelineProtocol {
             return PipelineOutcome(state: .failed, report: report,
                                    error: JobError(ReelMementoError.photosVerificationFailed("required checks failed")))
         }
+    }
+
+    /// Only a strictly smaller output is worth adding to the library.
+    static func shouldSave(originalSize: Int64, outputSize: Int64) -> Bool {
+        outputSize < originalSize
     }
 }

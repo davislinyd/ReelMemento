@@ -3095,6 +3095,23 @@
         }
       }
     },
+    "The compressed file (%@) isn't smaller than the original (%@), so it was not saved to Photos. Your original video was not changed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The compressed file (%@) isn't smaller than the original (%@), so it was not saved to Photos. Your original video was not changed."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "壓縮後的檔案（%1$@）沒有比原始檔（%2$@）小，因此沒有存入「照片」。你的原始影片沒有任何變更。"
+          }
+        }
+      }
+    },
     "The compressed file didn't pass verification, so it was not saved to Photos. Your original video was not changed.": {
       "extractionState": "manual",
       "localizations": {

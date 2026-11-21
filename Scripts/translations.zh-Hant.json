@@ -181,6 +181,7 @@
   "The app stopped while saving this video. Check Photos for an existing compressed copy before retrying.": "App 在儲存這部影片時中斷。重試前請先到「照片」確認是否已有壓縮後的副本。",
   "The app stopped while saving to Photos. %lld possible copies were found — check your library before retrying to avoid duplicates.": "App 在儲存到「照片」時中斷，找到 %lld 個可能的副本。重試前請先檢查圖庫，以免重複。",
   "The app was interrupted while processing. The job can be retried safely.": "App 在處理時被中斷。此工作可以安全地重試。",
+  "The compressed file (%@) isn't smaller than the original (%@), so it was not saved to Photos. Your original video was not changed.": "壓縮後的檔案（%1$@）沒有比原始檔（%2$@）小，因此沒有存入「照片」。你的原始影片沒有任何變更。",
   "The compressed file didn't pass verification, so it was not saved to Photos. Your original video was not changed.": "壓縮後的檔案未通過驗證，因此沒有存入「照片」。你的原始影片沒有任何變更。",
   "The compressed file is not smaller than the original.": "壓縮後的檔案沒有比原始檔小。",
   "The compressed video couldn't be saved to Photos. Your original video was not changed.": "無法將壓縮後的影片存入「照片」。你的原始影片沒有任何變更。",

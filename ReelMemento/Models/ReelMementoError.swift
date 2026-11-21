@@ -18,6 +18,7 @@ enum ReelMementoError: Error, Sendable, Equatable {
     case interrupted
     case metadataWriteFailed(String)
     case fileVerificationFailed
+    case outputNotSmaller(original: Int64, output: Int64)
     case photosImportFailed(String)
     case photosVerificationFailed(String)
     case possibleDuplicateImport(candidates: Int)
@@ -40,6 +41,7 @@ enum ReelMementoError: Error, Sendable, Equatable {
         case .interrupted: "interrupted"
         case .metadataWriteFailed: "metadataWriteFailed"
         case .fileVerificationFailed: "fileVerificationFailed"
+        case .outputNotSmaller: "outputNotSmaller"
         case .photosImportFailed: "photosImportFailed"
         case .photosVerificationFailed: "photosVerificationFailed"
         case .possibleDuplicateImport: "possibleDuplicateImport"
@@ -79,6 +81,8 @@ enum ReelMementoError: Error, Sendable, Equatable {
             String(localized: "Metadata couldn't be written to the compressed video.")
         case .fileVerificationFailed:
             String(localized: "The compressed file didn't pass verification, so it was not saved to Photos. Your original video was not changed.")
+        case .outputNotSmaller(let original, let output):
+            String(localized: "The compressed file (\(ByteCountFormatter.string(fromByteCount: output, countStyle: .file))) isn't smaller than the original (\(ByteCountFormatter.string(fromByteCount: original, countStyle: .file))), so it was not saved to Photos. Your original video was not changed.")
         case .photosImportFailed:
             String(localized: "The compressed video couldn't be saved to Photos. Your original video was not changed.")
         case .photosVerificationFailed:

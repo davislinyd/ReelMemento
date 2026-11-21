@@ -93,4 +93,13 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertEqual(VideoSaveService.outputFilename(original: "IMG_1234.MOV", profile: .default), "IMG_1234_RM1080p.MOV")
         XCTAssertEqual(VideoSaveService.outputFilename(original: nil, profile: .default), "Video_RM1080p.MOV")
     }
+
+    func testOutputThatIsNotSmallerIsNotSaved() {
+        XCTAssertTrue(ConversionPipeline.shouldSave(originalSize: 263_279, outputSize: 202_155))
+        XCTAssertFalse(ConversionPipeline.shouldSave(originalSize: 263_279, outputSize: 314_981))  // device NoAudio case
+        XCTAssertFalse(ConversionPipeline.shouldSave(originalSize: 1_000, outputSize: 1_000))
+        let error = ReelMementoError.outputNotSmaller(original: 263_279, output: 314_981)
+        XCTAssertEqual(error.code, "outputNotSmaller")
+        XCTAssertFalse(error.userMessage.isEmpty)
+    }
 }

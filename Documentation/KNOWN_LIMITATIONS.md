@@ -16,4 +16,5 @@
   files; behaviour on real iPhone recordings (Dolby Vision, multiple audio channels, spatial audio,
   per-frame metadata) still needs verification with videos the owner chooses.
 - Bitrate targets are heuristics (HEVC 0.10 bpp, H.264 0.16 bpp, capped at 90% of the source);
-  very low-bitrate sources may not shrink — the report then states the output is not smaller.
+  very low-bitrate sources may not shrink. Such a copy is never saved to Photos; the job fails with
+  `outputNotSmaller` and the original stays untouched.
