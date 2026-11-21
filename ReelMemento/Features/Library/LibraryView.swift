@@ -21,6 +21,7 @@ struct LibraryView: View {
             }
             viewModel?.onAppear()
         }
+        .onChange(of: model.libraryRevision) { viewModel?.reload() }
     }
 
     @ViewBuilder
@@ -157,6 +158,7 @@ struct VideoThumbnailCell: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityText)
+            .accessibilityIdentifier("videoCell")
             .task(id: asset.id) { image = await ThumbnailLoader.shared.thumbnail(for: asset.id, side: 220) }
     }
 

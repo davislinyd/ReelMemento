@@ -38,8 +38,6 @@ final class FixtureHarness {
     nonisolated static let albumTitle = "ReelMemento Test Fixtures"
 
     func handleLaunch(model: AppModel) async {
-        loadManifest()
-        model.fixtureGuard.setAllowed(Set(manifest.assets.map(\.localIdentifier)))
         if UserDefaults.standard.bool(forKey: "RMRunFixtureSuite") {
             await runSuite(model: model)
         }
@@ -77,6 +75,7 @@ final class FixtureHarness {
         await Self.addToTestAlbum(ids: manifest.assets.map(\.localIdentifier))
         saveManifest()
         model.fixtureGuard.setAllowed(Set(manifest.assets.map(\.localIdentifier)))
+        model.libraryRevision += 1
         status = "Imported \(imported) new fixture(s); \(manifest.assets.count) in manifest."
     }
 
@@ -222,10 +221,11 @@ final class FixtureHarness {
 
     // MARK: Manifest
 
-    private func loadManifest() {
-        guard let data = try? Data(contentsOf: manifestURL),
-              let m = try? JSONDecoder().decode(Manifest.self, from: data) else { return }
-        manifest = m
+    func loadManifest(into guardrail: FixtureGuard) {
+        if let data = try? Data(contentsOf: manifestURL), let m = try? JSONDecoder().decode(Manifest.self, from: data) {
+            manifest = m
+        }
+        guardrail.setAllowed(Set(manifest.assets.map(\.localIdentifier)))
     }
 
     private func saveManifest() {

@@ -1,0 +1,27 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "ReelMemento" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "影憶" } }
+      }
+    },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "ReelMemento saves the compressed copy as a new video in your library. Your original video is never changed or deleted." } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "影憶會把壓縮後的副本另存為圖庫中的新影片。你的原始影片絕不會被修改或刪除。" } }
+      }
+    },
+    "NSPhotoLibraryUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "ReelMemento reads the videos you choose so it can compress them on this device and compare their capture date, location and camera details. Nothing is uploaded." } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "影憶會讀取你選擇的影片，在這部裝置上壓縮，並比對拍攝日期、位置與相機資訊。不會上傳任何內容。" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

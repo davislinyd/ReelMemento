@@ -45,6 +45,7 @@ struct ActivityView: View {
                         NavigationLink(value: job.id) {
                             JobRow(job: job, isActive: false, onRetry: retry)
                         }
+                        .accessibilityIdentifier("finishedJob-\(job.state.rawValue)")
                         .swipeActions {
                             Button("Remove", role: .destructive) { queue.remove(job.id) }
                         }

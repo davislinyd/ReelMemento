@@ -1,0 +1,64 @@
+# Architecture
+
+SwiftUI + MVVM, Swift 6 strict concurrency. Views own `@Observable` view models; services are
+plain structs/actors with no UI dependencies so they can be tested without a host app.
+
+```
+App/            ReelMementoApp, AppModel (composition root), AppSettings, FixtureGuard
+Features/       Library · VideoDetails · Compression · Activity · VerificationReport · Settings · Debug
+Models/         CompressionProfile, ConversionState/Job, MetadataSnapshot, VerificationReport, errors
+Services/       PhotoLibraryService, AssetResourceLoader, MetadataReader/Writer/Validator/Normalizer,
+                MetadataPreservationPolicy, FormatInspector, VideoTranscoder, PlaybackVerifier,
+                VideoSaveService, StorageMonitor, ConversionPipeline, ConversionQueue, JobStore
+Utilities/      VideoGeometry, FourCC, file helpers, locks, display formatting
+```
+
+## Conversion pipeline
+
+`ConversionPipeline.run` executes one job and emits state changes; `ConversionQueue` owns ordering,
+persistence and recovery.
+
+| State | Work | Failure leaves |
+| --- | --- | --- |
+| queued | — | — |
+| fetchingOriginal | `PHAssetResourceManager.requestData` of the **original** resource into a private work dir (iCloud download allowed, cancellable) | nothing in Photos |
+| readingMetadata | `MetadataReader` snapshot; `FormatInspector` rejects HDR/DV/ProRes/slo-mo/Cinematic/spatial/edited → `unsupported` | nothing |
+| (storage check) | `StorageMonitor.ensureSpace` — output estimate × 2 (work file + Photos copy) + margin | nothing |
+| transcoding | AVAssetReader (420v) → VTPixelTransferSession scale → AVAssetWriter `.mov`; audio passthrough (AAC fallback) | temp file deleted |
+| writingMetadata | `writer.metadata` from the `MetadataWriter` plan (every source item gets a decision) | temp file deleted |
+| verifyingFile | Level 1: re-read output, `MetadataValidator.compareFiles`, decode frames (`PlaybackVerifier`) | **failed, nothing imported** |
+| savingToPhotos | `PHAssetCreationRequest` (creationDate, CLLocation, favorite, albums); checkpoint `savingStartedAt` written **before** the request, `outputAssetID` right after | — |
+| verifyingPhotosAsset | Level 2: PHAsset properties + re-export of the stored resource and a full file comparison | completedWithWarnings |
+| completedVerified / completedWithWarnings / failed / cancelled / unsupported | terminal | work dir removed |
+
+Pixels are never rotated: the source `preferredTransform` is kept, with its translation scaled to the
+new natural size, so orientation metadata and display size stay consistent.
+
+## Persistence and crash recovery
+
+`JobStore` (actor) writes `Application Support/jobs.json` atomically with
+`completeUnlessOpen` file protection after every state change. On launch
+`ConversionQueue.restore()`:
+
+- non-terminal job **without** `savingStartedAt` → reset to `queued` (nothing reached Photos yet);
+- job **with** `outputAssetID` → verification-only run (no second import);
+- job with `savingStartedAt` but no `outputAssetID` → the import may or may not have happened:
+  marked failed with `possibleDuplicateImport`; retry requires confirmation and shows candidates
+  (`VideoSaveService.duplicateCandidates`).
+
+Processing runs in the foreground; a `beginBackgroundTask` grace period finishes short work, and
+expiration cancels the active job cleanly. Thermal state `serious`/`critical` pauses the queue.
+
+## Concurrency notes
+
+- `ConversionQueue`, view models and `FixtureHarness` are `@MainActor`.
+- PhotoKit invokes change blocks and result handlers on its own queues; those closures live in
+  `nonisolated static` functions so Swift 6 does not trap on MainActor isolation checks.
+- AVAssetWriter input pumping runs on dedicated `.userInitiated` serial queues.
+
+## Fixture mode (DEBUG only)
+
+`-RMFixtureMode YES` enables `FixtureGuard`: the Library and the pipeline only accept asset IDs from
+`Documents/fixture_manifest.json`, which lists synthetic videos imported by `FixtureHarness`.
+`-RMRunFixtureSuite YES` also imports fixtures, runs all jobs and writes
+`Documents/fixture_suite_report.json`. None of this code is compiled into Release builds.

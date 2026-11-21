@@ -45,6 +45,8 @@ final class AppModel {
     var selectedTab: AppTab = .library
     /// Asset identifiers selected in the Library and handed to the Compress tab.
     var selection: Set<String> = []
+    /// Bumped when the set of visible assets changes outside PhotoKit notifications (fixture mode).
+    var libraryRevision = 0
     /// Restricts processing and listing to the synthetic DEBUG fixtures (see FixtureHarness).
     let fixtureGuard: FixtureGuard
 
@@ -61,6 +63,10 @@ final class AppModel {
         self.settings = settings
         self.library = library
         self.fixtureGuard = fixtureGuard
+        #if DEBUG
+        // Load the allow-list before any view queries the library.
+        if fixtureGuard.enabled { FixtureHarness.shared.loadManifest(into: fixtureGuard) }
+        #endif
         let queue = ConversionQueue(
             pipeline: pipeline,
             store: JobStore(),

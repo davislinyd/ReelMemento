@@ -1,0 +1,45 @@
+import XCTest
+
+/// Captures every main screen for Light/Dark and language review. Runs in fixture mode, so only
+/// synthetic test videos are visible. Set TEST_RUNNER_RM_LANG=zh-Hant for Traditional Chinese.
+final class ScreenshotUITests: XCTestCase {
+
+    func testCaptureScreens() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-RMFixtureMode", "YES"]
+        if let lang = ProcessInfo.processInfo.environment["RM_LANG"] {
+            app.launchArguments += ["-AppleLanguages", "(\(lang))", "-AppleLocale", lang == "zh-Hant" ? "zh_TW" : "en_US"]
+        }
+        app.launch()
+        let tabs = app.tabBars.buttons
+        XCTAssertTrue(tabs.element(boundBy: 0).waitForExistence(timeout: 10))
+
+        snap(app, "1-Library")
+        let cell = app.descendants(matching: .any).matching(identifier: "videoCell").firstMatch
+        if cell.waitForExistence(timeout: 5) {
+            cell.tap()
+            sleep(2)
+            snap(app, "2-Details")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        tabs.element(boundBy: 1).tap(); snap(app, "3-Compress")
+        tabs.element(boundBy: 2).tap(); snap(app, "4-Activity")
+        let job = app.descendants(matching: .any).matching(identifier: "finishedJob-completedVerified").firstMatch
+        if job.waitForExistence(timeout: 5) {
+            job.tap()
+            sleep(1)
+            snap(app, "5-Report")
+            app.swipeUp()
+            snap(app, "6-Report-scrolled")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        tabs.element(boundBy: 3).tap(); snap(app, "7-Settings")
+    }
+
+    private func snap(_ app: XCUIApplication, _ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+}
