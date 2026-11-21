@@ -124,8 +124,21 @@ extension ResolutionPreset {
     var label: LocalizedStringKey {
         switch self {
         case .original: "Original resolution"
+        case .p2160: "2160p (4K)"
+        case .p1440: "1440p (QHD)"
         case .p1080: "1080p (Full HD)"
         case .p720: "720p (HD)"
+        case .p540: "540p"
+        }
+    }
+}
+
+extension QualityLevel {
+    var label: LocalizedStringKey {
+        switch self {
+        case .high: "High quality"
+        case .standard: "Standard"
+        case .compact: "Smaller file"
         }
     }
 }

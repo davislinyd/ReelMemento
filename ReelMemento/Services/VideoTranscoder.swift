@@ -63,7 +63,8 @@ struct VideoTranscoder: Sendable {
         let outTransform = VideoGeometry.scaledTransform(transform, from: natural, to: target)
         let display = VideoGeometry.displaySize(natural: target, transform: outTransform)
         let bitrate = Self.targetBitrate(width: Int(target.width), height: Int(target.height), fps: Double(fps),
-                                         codec: profile.codec, sourceBitrate: Double(sourceRate), hdr: isHLG)
+                                         codec: profile.codec, quality: profile.quality,
+                                         sourceBitrate: Double(sourceRate), hdr: isHLG)
         let plan = try await metadataWriter.plan(for: asset)
 
         // Reader
@@ -266,9 +267,9 @@ struct VideoTranscoder: Sendable {
     /// half their extra cost). Capped at 90 % of the source bitrate so a re-encode never inflates
     /// the stream; whether the *file* got smaller is still checked from real sizes afterwards.
     /// 10-bit HDR gets 25 % more bits so highlight gradients don't band.
-    static func targetBitrate(width: Int, height: Int, fps: Double, codec: OutputCodec, sourceBitrate: Double,
-                              hdr: Bool = false) -> Int {
-        let bpp = (codec == .hevc ? 0.10 : 0.16) * (hdr ? 1.25 : 1)
+    static func targetBitrate(width: Int, height: Int, fps: Double, codec: OutputCodec, quality: QualityLevel,
+                              sourceBitrate: Double, hdr: Bool = false) -> Int {
+        let bpp = (codec == .hevc ? 0.10 : 0.16) * (hdr ? 1.25 : 1) * quality.bitrateMultiplier
         let f = fps > 0 ? fps : 30
         let effectiveFPS = f <= 30 ? f : 30 + (f - 30) * 0.5
         var rate = Double(width * height) * effectiveFPS * bpp

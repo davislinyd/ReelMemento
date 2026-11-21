@@ -55,8 +55,11 @@ struct VideoSaveService: Sendable {
         let base = ((original ?? "Video") as NSString).deletingPathExtension
         let suffix: String = switch profile.resolution {
         case .original: "RM"
+        case .p2160: "RM2160p"
+        case .p1440: "RM1440p"
         case .p1080: "RM1080p"
         case .p720: "RM720p"
+        case .p540: "RM540p"
         }
         return "\(base)_\(suffix).MOV"
     }

@@ -174,6 +174,15 @@ final class FixtureHarness {
             alt.codec = .h264
             alt.resolution = .p720
             plan.append((landscape.localIdentifier, alt))
+            // Quality levels and the extra presets, compared against the default (1080p, standard).
+            var high = CompressionProfile.default
+            high.resolution = .p1440
+            high.quality = .high
+            plan.append((landscape.localIdentifier, high))
+            var compact = CompressionProfile.default
+            compact.resolution = .p540
+            compact.quality = .compact
+            plan.append((landscape.localIdentifier, compact))
         }
         let before = Set(model.queue.jobs.map(\.id))
         for (id, profile) in plan {

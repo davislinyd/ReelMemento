@@ -45,8 +45,33 @@ final class VideoGeometryTests: XCTestCase {
     }
 
     func testBitrateNeverExceedsSource() {
-        let r = VideoTranscoder.targetBitrate(width: 1920, height: 1080, fps: 30, codec: .hevc, sourceBitrate: 2_000_000)
+        let r = VideoTranscoder.targetBitrate(width: 1920, height: 1080, fps: 30, codec: .hevc, quality: .standard, sourceBitrate: 2_000_000)
         XCTAssertLessThanOrEqual(r, 1_800_000)
+        let high = VideoTranscoder.targetBitrate(width: 1920, height: 1080, fps: 30, codec: .hevc, quality: .high, sourceBitrate: 2_000_000)
+        XCTAssertLessThanOrEqual(high, 1_800_000)
+    }
+
+    func testQualityLevelScalesBitrate() {
+        func rate(_ q: QualityLevel) -> Double {
+            Double(VideoTranscoder.targetBitrate(width: 1920, height: 1080, fps: 30, codec: .hevc, quality: q, sourceBitrate: 0))
+        }
+        XCTAssertEqual(rate(.standard), 6_220_800, accuracy: 1)   // 1920 × 1080 × 30 × 0.10 bpp
+        XCTAssertEqual(rate(.high), 8_709_120, accuracy: 1)
+        XCTAssertEqual(rate(.compact), 4_354_560, accuracy: 1)
+    }
+
+    func testAdditionalResolutionPresets() {
+        let uhd = CGSize(width: 3840, height: 2160)
+        XCTAssertEqual(VideoGeometry.targetNaturalSize(natural: uhd, transform: .identity, preset: .p2160), uhd)
+        XCTAssertEqual(VideoGeometry.targetNaturalSize(natural: uhd, transform: .identity, preset: .p1440), CGSize(width: 2560, height: 1440))
+        XCTAssertEqual(VideoGeometry.targetNaturalSize(natural: uhd, transform: .identity, preset: .p540), CGSize(width: 960, height: 540))
+        // Portrait 4K (stored landscape, rotated 90°) keeps the natural orientation.
+        let portrait = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 2160, ty: 0)
+        XCTAssertEqual(VideoGeometry.targetNaturalSize(natural: uhd, transform: portrait, preset: .p540), CGSize(width: 960, height: 540))
+        // 1080p is never upscaled by the larger presets.
+        let fhd = CGSize(width: 1920, height: 1080)
+        XCTAssertEqual(VideoGeometry.targetNaturalSize(natural: fhd, transform: .identity, preset: .p1440), fhd)
+        XCTAssertEqual(VideoGeometry.targetNaturalSize(natural: fhd, transform: .identity, preset: .p2160), fhd)
     }
 }
 

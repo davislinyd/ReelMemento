@@ -14,6 +14,9 @@ struct SettingsView: View {
                 Picker("Codec", selection: $settings.codec) {
                     ForEach(OutputCodec.allCases) { Text($0.displayName).tag($0) }
                 }
+                Picker("Quality", selection: $settings.quality) {
+                    ForEach(QualityLevel.allCases) { Text($0.label).tag($0) }
+                }
             }
             Section {
                 Toggle("Strict metadata verification", isOn: $settings.strictMode)

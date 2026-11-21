@@ -25,7 +25,7 @@ struct CompressionView: View {
     @State private var confirmQuality = false
 
     private struct QualityKey: Equatable {
-        var selection: Set<String>; var resolution: ResolutionPreset; var codec: OutputCodec
+        var selection: Set<String>; var resolution: ResolutionPreset; var codec: OutputCodec; var quality: QualityLevel
     }
 
     var body: some View {
@@ -66,6 +66,9 @@ struct CompressionView: View {
                     ForEach(OutputCodec.allCases) { codec in
                         Text(codec.displayName).tag(codec)
                     }
+                }
+                Picker("Quality", selection: $profile.quality) {
+                    ForEach(QualityLevel.allCases) { Text($0.label).tag($0) }
                 }
                 if codecAvailable[profile.codec] == false {
                     Label("\(profile.codec.displayName) encoding isn't available on this device.", systemImage: "exclamationmark.triangle")
@@ -111,7 +114,8 @@ struct CompressionView: View {
         } message: {
             Text(qualityLines.joined(separator: "\n\n"))
         }
-        .task(id: QualityKey(selection: model.selection, resolution: profile.resolution, codec: profile.codec)) {
+        .task(id: QualityKey(selection: model.selection, resolution: profile.resolution, codec: profile.codec,
+                             quality: profile.quality)) {
             await refreshQuality()
         }
         .onAppear {

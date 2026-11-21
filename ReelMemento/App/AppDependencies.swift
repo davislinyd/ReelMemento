@@ -11,6 +11,7 @@ final class AppSettings {
 
     var resolution: ResolutionPreset { didSet { defaults.set(resolution.rawValue, forKey: "resolution") } }
     var codec: OutputCodec { didSet { defaults.set(codec.rawValue, forKey: "codec") } }
+    var quality: QualityLevel { didSet { defaults.set(quality.rawValue, forKey: "quality") } }
     var strictMode: Bool { didSet { defaults.set(strictMode, forKey: "strictMode") } }
     var preserveFavorite: Bool { didSet { defaults.set(preserveFavorite, forKey: "preserveFavorite") } }
     var preserveAlbums: Bool { didSet { defaults.set(preserveAlbums, forKey: "preserveAlbums") } }
@@ -20,13 +21,14 @@ final class AppSettings {
         let d = CompressionProfile.default
         resolution = defaults.string(forKey: "resolution").flatMap(ResolutionPreset.init) ?? d.resolution
         codec = defaults.string(forKey: "codec").flatMap(OutputCodec.init) ?? d.codec
+        quality = defaults.string(forKey: "quality").flatMap(QualityLevel.init) ?? d.quality
         strictMode = defaults.object(forKey: "strictMode") as? Bool ?? d.strictMode
         preserveFavorite = defaults.object(forKey: "preserveFavorite") as? Bool ?? d.preserveFavorite
         preserveAlbums = defaults.object(forKey: "preserveAlbums") as? Bool ?? d.preserveAlbums
     }
 
     var profile: CompressionProfile {
-        CompressionProfile(resolution: resolution, codec: codec, strictMode: strictMode,
+        CompressionProfile(resolution: resolution, codec: codec, quality: quality, strictMode: strictMode,
                            preserveFavorite: preserveFavorite, preserveAlbums: preserveAlbums)
     }
 }

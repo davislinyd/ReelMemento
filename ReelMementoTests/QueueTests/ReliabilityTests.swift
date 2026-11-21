@@ -21,6 +21,19 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertEqual(loaded[0].expectation?.displayHeight, 1920)
     }
 
+    func testProfileWithoutQualityDecodesAsStandard() throws {
+        // Shape of a profile persisted in jobs.json before the quality level existed.
+        let legacy = #"{"resolution":"p720","codec":"h264","strictMode":false,"preserveFavorite":true,"preserveAlbums":false}"#
+        let p = try JSONDecoder().decode(CompressionProfile.self, from: Data(legacy.utf8))
+        XCTAssertEqual(p.quality, .standard)
+        XCTAssertEqual(p.resolution, .p720)
+        XCTAssertEqual(p.codec, .h264)
+        XCTAssertFalse(p.strictMode)
+        XCTAssertFalse(p.preserveAlbums)
+        var compact = CompressionProfile.default; compact.quality = .compact; compact.resolution = .p1440
+        XCTAssertEqual(try JSONDecoder().decode(CompressionProfile.self, from: JSONEncoder().encode(compact)), compact)
+    }
+
     func testCorruptJobFileLoadsEmptyInsteadOfCrashing() async throws {
         let url = try makeTemporaryDirectory().appendingPathComponent("jobs.json")
         try Data("not json".utf8).write(to: url)
@@ -102,6 +115,13 @@ final class ReliabilityTests: XCTestCase {
     func testOutputFilenameKeepsOriginalBase() {
         XCTAssertEqual(VideoSaveService.outputFilename(original: "IMG_1234.MOV", profile: .default), "IMG_1234_RM1080p.MOV")
         XCTAssertEqual(VideoSaveService.outputFilename(original: nil, profile: .default), "Video_RM1080p.MOV")
+        var p = CompressionProfile.default
+        p.resolution = .p2160
+        XCTAssertEqual(VideoSaveService.outputFilename(original: "IMG_1.MOV", profile: p), "IMG_1_RM2160p.MOV")
+        p.resolution = .p1440
+        XCTAssertEqual(VideoSaveService.outputFilename(original: "IMG_1.MOV", profile: p), "IMG_1_RM1440p.MOV")
+        p.resolution = .p540
+        XCTAssertEqual(VideoSaveService.outputFilename(original: "IMG_1.MOV", profile: p), "IMG_1_RM540p.MOV")
     }
 
     func testOutputThatIsNotSmallerIsNotSaved() {
@@ -138,6 +158,16 @@ final class ReliabilityTests: XCTestCase {
         // Device case: 1080p at ~1 Mb/s is already below the normal 1080p target.
         XCTAssertTrue(QualityAdvisor.assess(video: video(w: 1920, h: 1080, rate: 1_050_000), profile: .default).contains {
             if case .alreadyCompressed = $0 { true } else { false } })
+        // The "already compressed" check follows the selected quality level (1080p targets:
+        // compact 4.35, standard 6.22, high 8.71 Mb/s; a 6 Mb/s source is capped at 5.4 Mb/s).
+        func compressed(_ q: QualityLevel) -> Bool {
+            var p = CompressionProfile.default; p.quality = q
+            return QualityAdvisor.assess(video: video(w: 1920, h: 1080, rate: 6_000_000), profile: p).contains {
+                if case .alreadyCompressed = $0 { true } else { false } }
+        }
+        XCTAssertFalse(compressed(.compact))
+        XCTAssertTrue(compressed(.standard))
+        XCTAssertTrue(compressed(.high))
         // 4K → 720p is a large downscale.
         var p720 = CompressionProfile.default; p720.resolution = .p720
         XCTAssertTrue(QualityAdvisor.assess(video: video(w: 3840, h: 2160, rate: 45_000_000), profile: p720).contains(

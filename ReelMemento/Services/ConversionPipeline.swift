@@ -61,7 +61,8 @@ struct ConversionPipeline: ConversionPipelineProtocol {
         if props.hasAdjustments { throw ReelMementoError.editedAssetUnsupported }
         let roughOutput = StorageMonitor.estimatedOutputBytes(
             duration: props.duration,
-            bitrate: VideoTranscoder.targetBitrate(width: 1920, height: 1080, fps: 30, codec: job.profile.codec, sourceBitrate: 0))
+            bitrate: VideoTranscoder.targetBitrate(width: 1920, height: 1080, fps: 30, codec: job.profile.codec,
+                                                  quality: job.profile.quality, sourceBitrate: 0))
         try storage.ensureSpace(required: StorageMonitor.requiredBytes(sourceDownload: 0, estimatedOutput: roughOutput))
         let exported = try await loader.exportOriginal(assetID: job.sourceAssetID, to: workDir, progress: progress)
         await emit(nil, .sourceFilename(exported.originalFilename))
@@ -90,7 +91,7 @@ struct ConversionPipeline: ConversionPipelineProtocol {
                                                          preset: job.profile.resolution)
             let bitrate = VideoTranscoder.targetBitrate(width: Int(target.width), height: Int(target.height),
                                                         fps: v.nominalFrameRate, codec: job.profile.codec,
-                                                        sourceBitrate: v.estimatedDataRate, hdr: v.isHLG)
+                                                        quality: job.profile.quality, sourceBitrate: v.estimatedDataRate, hdr: v.isHLG)
             try storage.ensureSpace(required: StorageMonitor.requiredBytes(
                 sourceDownload: 0, estimatedOutput: StorageMonitor.estimatedOutputBytes(duration: source.durationSeconds, bitrate: bitrate)))
         }

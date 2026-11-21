@@ -5,7 +5,7 @@ d = json.load(open(sys.argv[1]))
 print(d['device'], 'iOS', d['systemVersion'], d.get('note') or '')
 for j in d['jobs']:
     p = j['profile']
-    print(f"\n== {j.get('fixture')} [{p['resolution']}/{p['codec']}] state={j['state']} outcome={j.get('outcome')} "
+    print(f"\n== {j.get('fixture')} [{p['resolution']}/{p['codec']}/{p.get('quality', 'standard')}] state={j['state']} outcome={j.get('outcome')} "
           f"{j.get('originalBytes')}->{j.get('outputBytes')} saved={j.get('bytesSaved')} t={j['elapsedSeconds']:.1f}s")
     if j.get('unsupportedReason'): print('   unsupported:', j['unsupportedReason'])
     if j.get('error'): print('   error:', j['error'])

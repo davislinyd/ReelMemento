@@ -188,6 +188,40 @@
         }
       }
     },
+    "1440p (QHD)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1440p (QHD)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1440p（QHD）"
+          }
+        }
+      }
+    },
+    "2160p (4K)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2160p (4K)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2160p（4K）"
+          }
+        }
+      }
+    },
     "4K and larger": {
       "extractionState": "manual",
       "localizations": {
@@ -201,6 +235,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "4K 以上"
+          }
+        }
+      }
+    },
+    "540p": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "540p"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "540p"
           }
         }
       }
@@ -426,19 +477,19 @@
         }
       }
     },
-    "Already highly compressed (%@ Mb/s; normal target %@ Mb/s). Compressing again saves little space and can visibly reduce quality.": {
+    "Already highly compressed (%@ Mb/s; target %@ Mb/s). Compressing again saves little space and can visibly reduce quality.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Already highly compressed (%@ Mb/s; normal target %@ Mb/s). Compressing again saves little space and can visibly reduce quality."
+            "value": "Already highly compressed (%@ Mb/s; target %@ Mb/s). Compressing again saves little space and can visibly reduce quality."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "原始檔已高度壓縮（%1$@ Mb/s；一般目標 %2$@ Mb/s）。再次壓縮能省下的空間很少，畫質卻可能明顯變差。"
+            "value": "原始檔已高度壓縮（%1$@ Mb/s；目標 %2$@ Mb/s）。再次壓縮能省下的空間很少，畫質卻可能明顯變差。"
           }
         }
       }
@@ -1667,6 +1718,23 @@
         }
       }
     },
+    "High quality": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High quality"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高畫質"
+          }
+        }
+      }
+    },
     "Import fixtures from Documents/Fixtures": {
       "extractionState": "manual",
       "localizations": {
@@ -2602,6 +2670,23 @@
         }
       }
     },
+    "Quality": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quality"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "畫質"
+          }
+        }
+      }
+    },
     "Quality may drop noticeably": {
       "extractionState": "manual",
       "localizations": {
@@ -3027,6 +3112,23 @@
         }
       }
     },
+    "Smaller file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaller file"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "省空間"
+          }
+        }
+      }
+    },
     "Software": {
       "extractionState": "manual",
       "localizations": {
@@ -3091,6 +3193,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "空間影片（無法重建立體圖層）"
+          }
+        }
+      }
+    },
+    "Standard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "標準"
           }
         }
       }
