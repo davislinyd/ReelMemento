@@ -79,9 +79,20 @@ struct PhotoLibraryService: Sendable {
         return (r.originalFilename, r.uniformTypeIdentifier)
     }
 
+    /// DEBUG only: `-RMSimulateICloudOnly YES` treats every original as not on this device, so the
+    /// iCloud-only UI can be exercised with local synthetic fixtures. Compression is unaffected.
+    static var simulatesICloudOnly: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "RMSimulateICloudOnly")
+        #else
+        false
+        #endif
+    }
+
     /// Loads the *original* (unedited) video as an AVAsset for the details screen.
     /// Network access is off: details never trigger an iCloud download implicitly.
     func originalAVAsset(for identifier: String) async -> AVAsset? {
+        if Self.simulatesICloudOnly { return nil }
         guard let asset = asset(for: identifier) else { return nil }
         let options = PHVideoRequestOptions()
         options.version = .original
@@ -90,6 +101,22 @@ struct PhotoLibraryService: Sendable {
         return await withCheckedContinuation { continuation in
             PHImageManager.default().requestAVAsset(forVideo: asset, options: options) { avAsset, _, _ in
                 nonisolated(unsafe) let result = avAsset
+                continuation.resume(returning: result)
+            }
+        }
+    }
+
+    /// Player item for the original. Network access is allowed, so call this only after the user
+    /// explicitly chose to stream an original that is stored in iCloud.
+    func streamingPlayerItem(for identifier: String) async -> AVPlayerItem? {
+        guard let asset = asset(for: identifier) else { return nil }
+        let options = PHVideoRequestOptions()
+        options.version = .original
+        options.deliveryMode = .automatic
+        options.isNetworkAccessAllowed = true
+        return await withCheckedContinuation { continuation in
+            PHImageManager.default().requestPlayerItem(forVideo: asset, options: options) { item, _ in
+                nonisolated(unsafe) let result = item
                 continuation.resume(returning: result)
             }
         }

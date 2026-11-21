@@ -149,6 +149,22 @@ enum Formatters {
         return ByteCountFormatter.string(fromByteCount: value, countStyle: .file)
     }
 
+    /// Estimated sizes are always marked with "≈".
+    static func size(_ info: VideoSizeInfo?) -> String? {
+        guard let info else { return nil }
+        let text = ByteCountFormatter.string(fromByteCount: info.bytes, countStyle: .file)
+        return info.isEstimate ? "≈" + text : text
+    }
+
+    static func codecName(_ fourCC: String) -> String {
+        switch fourCC {
+        case "hvc1", "hev1": "HEVC"
+        case "avc1", "avc3": "H.264"
+        case "dvh1", "dvhe": "Dolby Vision HEVC"
+        default: fourCC
+        }
+    }
+
     static func duration(_ seconds: TimeInterval) -> String {
         let f = DateComponentsFormatter()
         f.allowedUnits = seconds >= 3600 ? [.hour, .minute, .second] : [.minute, .second]

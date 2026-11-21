@@ -26,3 +26,13 @@
 - Bitrate targets are heuristics (HEVC 0.10 bpp, H.264 0.16 bpp, capped at 90% of the source);
   very low-bitrate sources may not shrink. Such a copy is never saved to Photos; the job fails with
   `outputNotSmaller` and the original stays untouched.
+- **File sizes in the Library.** PhotoKit has no public file-size property, so sizes are read from
+  the original file when it is on the device (nothing is downloaded) and cached in
+  `Caches/video_sizes.json`. For originals stored only in iCloud the size is an estimate from
+  duration and resolution (iPhone HEVC 30 fps rates: 4K 170, 1080p 60, 720p 40, SD 20 MB/min) and
+  is always marked "≈"; 60 fps and H.264 recordings are underestimated. Estimates take part in the
+  size filter. Videos are re-measured when Photos reports a newer modification date; estimates are
+  re-checked once per launch.
+- Long-press previews never download. An iCloud-only original can be streamed only after the user
+  chooses "Stream from iCloud", which shows a persistent network-use notice (PhotoKit streams it;
+  the app makes no network requests itself).

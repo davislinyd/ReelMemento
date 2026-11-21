@@ -1,6 +1,23 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ (estimated)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (estimated)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（估計）"
+          }
+        }
+      }
+    },
     "%@ encoding isn't available on this device.": {
       "extractionState": "manual",
       "localizations": {
@@ -48,6 +65,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ → %2$@ · 節省 %3$@"
+          }
+        }
+      }
+    },
+    "%lld of %lld videos match the filters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld videos match the filters."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld 支影片中有 %1$lld 支符合篩選條件。"
           }
         }
       }
@@ -154,6 +188,40 @@
         }
       }
     },
+    "1 GB or larger": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 GB or larger"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 GB 以上"
+          }
+        }
+      }
+    },
+    "100 MB or larger": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "100 MB or larger"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "100 MB 以上"
+          }
+        }
+      }
+    },
     "1080p": {
       "extractionState": "manual",
       "localizations": {
@@ -205,6 +273,23 @@
         }
       }
     },
+    "2 GB or larger": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 GB or larger"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 GB 以上"
+          }
+        }
+      }
+    },
     "2160p (4K)": {
       "extractionState": "manual",
       "localizations": {
@@ -235,6 +320,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "4K 以上"
+          }
+        }
+      }
+    },
+    "500 MB or larger": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "500 MB or larger"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "500 MB 以上"
           }
         }
       }
@@ -426,6 +528,23 @@
         }
       }
     },
+    "All filters apply together. Sizes marked ≈ are estimates for originals stored in iCloud.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All filters apply together. Sizes marked ≈ are estimates for originals stored in iCloud."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有篩選條件會同時套用。標示 ≈ 的大小是原檔存放在 iCloud 時的估計值。"
+          }
+        }
+      }
+    },
     "All processing happens on this iPhone. ReelMemento has no account, no analytics, no ads and makes no network requests of its own. iCloud Photos may download an original when you compress a video stored in iCloud.": {
       "extractionState": "manual",
       "localizations": {
@@ -528,6 +647,40 @@
         }
       }
     },
+    "Any date": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Any date"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不限日期"
+          }
+        }
+      }
+    },
+    "Any size": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Any size"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不限大小"
+          }
+        }
+      }
+    },
     "Audio": {
       "extractionState": "manual",
       "localizations": {
@@ -613,6 +766,40 @@
         }
       }
     },
+    "Calculating file sizes: %lld remaining": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculating file sizes: %lld remaining"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在計算檔案大小：剩餘 %lld 支"
+          }
+        }
+      }
+    },
+    "Calculating…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculating…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "計算中…"
+          }
+        }
+      }
+    },
     "Camera make": {
       "extractionState": "manual",
       "localizations": {
@@ -660,6 +847,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "相機型號"
+          }
+        }
+      }
+    },
+    "Can't Stream This Video": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't Stream This Video"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法串流此影片"
           }
         }
       }
@@ -779,6 +983,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 iOS「設定」中更改 App 語言"
+          }
+        }
+      }
+    },
+    "Check your network connection and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your network connection and try again."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請檢查網路連線後再試一次。"
           }
         }
       }
@@ -1021,6 +1242,23 @@
         }
       }
     },
+    "Connecting to iCloud…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to iCloud…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在連線至 iCloud…"
+          }
+        }
+      }
+    },
     "Continue": {
       "extractionState": "manual",
       "localizations": {
@@ -1055,6 +1293,23 @@
         }
       }
     },
+    "Created": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Created"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建立時間"
+          }
+        }
+      }
+    },
     "Creation date (Photos)": {
       "extractionState": "manual",
       "localizations": {
@@ -1085,6 +1340,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "新「照片」項目的建立日期與位置"
+          }
+        }
+      }
+    },
+    "Custom range": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom range"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自訂範圍"
+          }
+        }
+      }
+    },
+    "Date": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日期"
           }
         }
       }
@@ -1480,19 +1769,19 @@
         }
       }
     },
-    "Filter": {
+    "Filters": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filter"
+            "value": "Filters"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "篩選"
+            "value": "篩選條件"
           }
         }
       }
@@ -1565,6 +1854,23 @@
         }
       }
     },
+    "Format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "格式"
+          }
+        }
+      }
+    },
     "Frame rate": {
       "extractionState": "manual",
       "localizations": {
@@ -1578,6 +1884,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "影格速率"
+          }
+        }
+      }
+    },
+    "From": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始"
           }
         }
       }
@@ -1854,6 +2177,74 @@
         }
       }
     },
+    "Largest first": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Largest first"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由大到小"
+          }
+        }
+      }
+    },
+    "Last 30 days": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last 30 days"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去 30 天"
+          }
+        }
+      }
+    },
+    "Last 6 months": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last 6 months"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去 6 個月"
+          }
+        }
+      }
+    },
+    "Last year": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last year"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去 1 年"
+          }
+        }
+      }
+    },
     "Library": {
       "extractionState": "manual",
       "localizations": {
@@ -2041,6 +2432,23 @@
         }
       }
     },
+    "More than a year ago": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More than a year ago"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 年以前"
+          }
+        }
+      }
+    },
     "Multiple video tracks": {
       "extractionState": "manual",
       "localizations": {
@@ -2105,6 +2513,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "沒有活動"
+          }
+        }
+      }
+    },
+    "No Matching Videos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Matching Videos"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有符合的影片"
           }
         }
       }
@@ -2857,6 +3282,23 @@
         }
       }
     },
+    "Reset": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重設"
+          }
+        }
+      }
+    },
     "Resolution": {
       "extractionState": "manual",
       "localizations": {
@@ -3129,6 +3571,23 @@
         }
       }
     },
+    "Smallest first": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smallest first"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由小到大"
+          }
+        }
+      }
+    },
     "Software": {
       "extractionState": "manual",
       "localizations": {
@@ -3248,6 +3707,23 @@
         }
       }
     },
+    "Stream from iCloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream from iCloud"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從 iCloud 串流播放"
+          }
+        }
+      }
+    },
     "Streamed video": {
       "extractionState": "manual",
       "localizations": {
@@ -3261,6 +3737,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "串流影片"
+          }
+        }
+      }
+    },
+    "Streaming from iCloud. This uses network data.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Streaming from iCloud. This uses network data."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在從 iCloud 串流，會使用網路流量。"
           }
         }
       }
@@ -3554,6 +4047,23 @@
         }
       }
     },
+    "The original is stored in iCloud. Playing it streams over the network.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original is stored in iCloud. Playing it streams over the network."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原檔存放在 iCloud，播放需要透過網路串流。"
+          }
+        }
+      }
+    },
     "The original video couldn't be downloaded from iCloud Photos. Check your connection and try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -3737,6 +4247,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "定時 metadata 軌道會回報但不會複製"
+          }
+        }
+      }
+    },
+    "To": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "結束"
+          }
+        }
+      }
+    },
+    "Try a wider date range or a smaller minimum size.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try a wider date range or a smaller minimum size."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請放寬日期範圍或降低最小檔案大小。"
           }
         }
       }
@@ -3992,6 +4536,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "影片，%1$@，%2$@，%3$@"
+          }
+        }
+      }
+    },
+    "Video, %@, %@, %@, %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video, %@, %@, %@, %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片，%1$@，%2$@，%3$@，%4$@"
           }
         }
       }

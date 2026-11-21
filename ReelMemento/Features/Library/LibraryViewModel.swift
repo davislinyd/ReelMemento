@@ -2,7 +2,7 @@ import Observation
 import Photos
 
 enum LibrarySort: String, CaseIterable, Identifiable {
-    case newest, oldest
+    case newest, oldest, largest, smallest
     var id: String { rawValue }
 }
 
@@ -11,32 +11,117 @@ enum LibraryFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum LibraryDateRange: String, CaseIterable, Identifiable {
+    case all, last30Days, last6Months, lastYear, olderThanOneYear, custom
+    var id: String { rawValue }
+}
+
+enum LibrarySizeFilter: String, CaseIterable, Identifiable {
+    case any, atLeast100MB, atLeast500MB, atLeast1GB, atLeast2GB
+    var id: String { rawValue }
+
+    var minimumBytes: Int64? {
+        switch self {
+        case .any: nil
+        case .atLeast100MB: 100_000_000
+        case .atLeast500MB: 500_000_000
+        case .atLeast1GB: 1_000_000_000
+        case .atLeast2GB: 2_000_000_000
+        }
+    }
+}
+
+/// Sort and filter conditions of the Library. All filters apply together.
+struct LibraryQuery: Equatable {
+    var sort: LibrarySort = .newest
+    var dateRange: LibraryDateRange = .all
+    var customStart = Calendar.current.date(byAdding: .year, value: -1, to: .now) ?? .now
+    var customEnd = Date.now
+    var size: LibrarySizeFilter = .any
+    var resolution: LibraryFilter = .all
+
+    var isFiltering: Bool { dateRange != .all || size != .any || resolution != .all }
+
+    /// Videos whose size is not known yet are left out while a size filter is active.
+    func apply(to assets: [VideoAsset], sizes: [String: VideoSizeInfo], now: Date = .now,
+               calendar: Calendar = .current) -> [VideoAsset] {
+        let dates = dateInterval(now: now, calendar: calendar)
+        let filtered = assets.filter { asset in
+            if let dates {
+                guard let created = asset.creationDate, dates.lower.map({ created >= $0 }) ?? true,
+                      dates.upper.map({ created < $0 }) ?? true else { return false }
+            }
+            if let minimum = size.minimumBytes {
+                guard let bytes = sizes[asset.id]?.bytes, bytes >= minimum else { return false }
+            }
+            switch resolution {
+            case .all: return true
+            case .uhd4K: return asset.resolutionClass == .uhd4K
+            case .fullHD: return asset.resolutionClass == .fullHD
+            case .hdOrLower: return asset.resolutionClass == .hd || asset.resolutionClass == .sd
+            }
+        }
+        // Unknown dates and sizes always sort last; ties fall back to newest first.
+        let byNewest: (VideoAsset, VideoAsset) -> Bool = {
+            ($0.creationDate ?? .distantPast) > ($1.creationDate ?? .distantPast)
+        }
+        switch sort {
+        case .newest:
+            return filtered.sorted(by: byNewest)
+        case .oldest:
+            return filtered.sorted { ($0.creationDate ?? .distantFuture) < ($1.creationDate ?? .distantFuture) }
+        case .largest, .smallest:
+            let largest = sort == .largest
+            return filtered.sorted { a, b in
+                switch (sizes[a.id]?.bytes, sizes[b.id]?.bytes) {
+                case let (x?, y?) where x != y: return largest ? x > y : x < y
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return byNewest(a, b)
+                }
+            }
+        }
+    }
+
+    /// Half-open creation-date interval; `nil` when no date filter applies.
+    func dateInterval(now: Date, calendar: Calendar) -> (lower: Date?, upper: Date?)? {
+        func ago(_ component: Calendar.Component, _ value: Int) -> Date? {
+            calendar.date(byAdding: component, value: -value, to: now)
+        }
+        switch dateRange {
+        case .all: return nil
+        case .last30Days: return (ago(.day, 30), nil)
+        case .last6Months: return (ago(.month, 6), nil)
+        case .lastYear: return (ago(.year, 1), nil)
+        case .olderThanOneYear: return (nil, ago(.year, 1))
+        case .custom:
+            let start = calendar.startOfDay(for: min(customStart, customEnd))
+            let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: max(customStart, customEnd)))
+            return (start, end)
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class LibraryViewModel {
     private(set) var authorization: PHAuthorizationStatus
     private(set) var assets: [VideoAsset] = []
-    var sort: LibrarySort = .newest { didSet { reload() } }
-    var filter: LibraryFilter = .all
+    var query = LibraryQuery()
 
     @ObservationIgnored private let library: PhotoLibraryService
+    @ObservationIgnored let sizeIndex: VideoSizeIndex
     @ObservationIgnored private let fixtureGuard: FixtureGuard
     @ObservationIgnored private var observer: LibraryChangeObserver?
 
-    init(library: PhotoLibraryService, fixtureGuard: FixtureGuard) {
+    init(library: PhotoLibraryService, sizeIndex: VideoSizeIndex, fixtureGuard: FixtureGuard) {
         self.library = library
+        self.sizeIndex = sizeIndex
         self.fixtureGuard = fixtureGuard
         self.authorization = library.authorizationStatus()
     }
 
-    var visibleAssets: [VideoAsset] {
-        switch filter {
-        case .all: assets
-        case .uhd4K: assets.filter { $0.resolutionClass == .uhd4K }
-        case .fullHD: assets.filter { $0.resolutionClass == .fullHD }
-        case .hdOrLower: assets.filter { $0.resolutionClass == .hd || $0.resolutionClass == .sd }
-        }
-    }
+    var visibleAssets: [VideoAsset] { query.apply(to: assets, sizes: sizeIndex.sizes) }
 
     var large4KCount: Int { assets.filter { $0.resolutionClass == .uhd4K }.count }
 
@@ -58,7 +143,8 @@ final class LibraryViewModel {
     func reload() {
         guard canRead else { assets = []; return }
         let restrict = fixtureGuard.enabled ? fixtureGuard.allowedIdentifiers : nil
-        assets = library.fetchVideos(newestFirst: sort == .newest, restrictTo: restrict)
+        assets = library.fetchVideos(restrictTo: restrict)
+        sizeIndex.refresh(assets)
     }
 }
 

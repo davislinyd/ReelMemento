@@ -43,6 +43,7 @@ enum AppTab: Hashable {
 final class AppModel {
     let settings: AppSettings
     let library: PhotoLibraryService
+    let sizeIndex: VideoSizeIndex
     let queue: ConversionQueue
     var selectedTab: AppTab = .library
     /// Asset identifiers selected in the Library and handed to the Compress tab.
@@ -64,6 +65,9 @@ final class AppModel {
         let backgroundTask = BackgroundTaskHolder()
         self.settings = settings
         self.library = library
+        // A simulated iCloud-only run must neither read nor overwrite real measured sizes.
+        self.sizeIndex = VideoSizeIndex(library: library, cacheURL: PhotoLibraryService.simulatesICloudOnly
+                                        ? nil : VideoSizeIndex.defaultCacheURL)
         self.fixtureGuard = fixtureGuard
         #if DEBUG
         // Load the allow-list before any view queries the library.

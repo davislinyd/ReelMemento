@@ -5,6 +5,8 @@ struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @State private var viewModel: LibraryViewModel?
     @State private var isSelecting = false
+    @State private var showingFilters = false
+    @State private var streamingAsset: VideoAsset?
 
     var body: some View {
         Group {
@@ -17,7 +19,8 @@ struct LibraryView: View {
         .navigationTitle("Library")
         .onAppear {
             if viewModel == nil {
-                viewModel = LibraryViewModel(library: model.library, fixtureGuard: model.fixtureGuard)
+                viewModel = LibraryViewModel(library: model.library, sizeIndex: model.sizeIndex,
+                                             fixtureGuard: model.fixtureGuard)
             }
             viewModel?.onAppear()
         }
@@ -56,33 +59,45 @@ struct LibraryView: View {
                     .font(.footnote).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
             }
-            if vm.visibleAssets.isEmpty {
-                ContentUnavailableView("No Videos", systemImage: "video.slash",
-                                       description: Text("Videos you allow ReelMemento to access appear here."))
-                    .padding(.top, 60)
+            let visible = vm.visibleAssets
+            if vm.query.isFiltering {
+                Button { showingFilters = true } label: {
+                    Text("\(visible.count) of \(vm.assets.count) videos match the filters.")
+                        .font(.footnote)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.horizontal)
+            }
+            if model.sizeIndex.pending > 0 {
+                Label("Calculating file sizes: \(model.sizeIndex.pending) remaining", systemImage: "hourglass")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
+            }
+            if visible.isEmpty {
+                if vm.assets.isEmpty {
+                    ContentUnavailableView("No Videos", systemImage: "video.slash",
+                                           description: Text("Videos you allow ReelMemento to access appear here."))
+                        .padding(.top, 60)
+                } else {
+                    ContentUnavailableView("No Matching Videos", systemImage: "line.3.horizontal.decrease.circle",
+                                           description: Text("Try a wider date range or a smaller minimum size."))
+                        .padding(.top, 60)
+                }
             }
             LazyVGrid(columns: columns, spacing: 2) {
-                ForEach(vm.visibleAssets) { asset in
+                ForEach(visible) { asset in
                     cell(asset, selected: model.selection.contains(asset.id))
                 }
             }
         }
         .navigationDestination(for: VideoAsset.self) { VideoDetailsView(asset: $0) }
+        .sheet(isPresented: $showingFilters) { LibraryFilterSheet(query: $vm.query) }
+        .sheet(item: $streamingAsset) { StreamingPlayerView(asset: $0, library: model.library) }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Menu {
-                    Picker("Sort", selection: $vm.sort) {
-                        Text("Newest first").tag(LibrarySort.newest)
-                        Text("Oldest first").tag(LibrarySort.oldest)
-                    }
-                    Picker("Filter", selection: $vm.filter) {
-                        Text("All videos").tag(LibraryFilter.all)
-                        Text("4K and larger").tag(LibraryFilter.uhd4K)
-                        Text("1080p").tag(LibraryFilter.fullHD)
-                        Text("720p and lower").tag(LibraryFilter.hdOrLower)
-                    }
-                } label: {
-                    Label("Sort and filter", systemImage: "line.3.horizontal.decrease.circle")
+                Button { showingFilters = true } label: {
+                    Label("Sort and filter", systemImage: vm.query.isFiltering
+                          ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -106,27 +121,97 @@ struct LibraryView: View {
 
     @ViewBuilder
     private func cell(_ asset: VideoAsset, selected: Bool) -> some View {
-        let thumb = VideoThumbnailCell(asset: asset, selected: selected)
-        if isSelecting {
-            Button {
-                if selected { model.selection.remove(asset.id) } else { model.selection.insert(asset.id) }
-            } label: { thumb }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-        } else {
-            NavigationLink(value: asset) { thumb }
-                .buttonStyle(.plain)
-                .contextMenu {
-                    Button(selected ? "Deselect" : "Select") {
-                        if selected { model.selection.remove(asset.id) } else { model.selection.insert(asset.id) }
-                    }
-                }
+        let size = model.sizeIndex.sizes[asset.id]
+        let thumb = VideoThumbnailCell(asset: asset, size: size, selected: selected)
+        Group {
+            if isSelecting {
+                Button {
+                    toggle(asset.id, selected: selected)
+                } label: { thumb }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+            } else {
+                NavigationLink(value: asset) { thumb }
+            }
         }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button(selected ? "Deselect" : "Select") { toggle(asset.id, selected: selected) }
+            // An estimated size means the original is not on this device.
+            if size?.isEstimate == true {
+                Button("Stream from iCloud", systemImage: "icloud.and.arrow.down") { streamingAsset = asset }
+            }
+        } preview: {
+            VideoPreviewCard(asset: asset, size: size, library: model.library)
+        }
+    }
+
+    private func toggle(_ id: String, selected: Bool) {
+        if selected { model.selection.remove(id) } else { model.selection.insert(id) }
+    }
+}
+
+struct LibraryFilterSheet: View {
+    @Binding var query: LibraryQuery
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("Sort", selection: $query.sort) {
+                    Text("Newest first").tag(LibrarySort.newest)
+                    Text("Oldest first").tag(LibrarySort.oldest)
+                    Text("Largest first").tag(LibrarySort.largest)
+                    Text("Smallest first").tag(LibrarySort.smallest)
+                }
+                Section {
+                    Picker("Date", selection: $query.dateRange) {
+                        Text("Any date").tag(LibraryDateRange.all)
+                        Text("Last 30 days").tag(LibraryDateRange.last30Days)
+                        Text("Last 6 months").tag(LibraryDateRange.last6Months)
+                        Text("Last year").tag(LibraryDateRange.lastYear)
+                        Text("More than a year ago").tag(LibraryDateRange.olderThanOneYear)
+                        Text("Custom range").tag(LibraryDateRange.custom)
+                    }
+                    if query.dateRange == .custom {
+                        DatePicker("From", selection: $query.customStart, displayedComponents: .date)
+                        DatePicker("To", selection: $query.customEnd, displayedComponents: .date)
+                    }
+                    Picker("File size", selection: $query.size) {
+                        Text("Any size").tag(LibrarySizeFilter.any)
+                        Text("100 MB or larger").tag(LibrarySizeFilter.atLeast100MB)
+                        Text("500 MB or larger").tag(LibrarySizeFilter.atLeast500MB)
+                        Text("1 GB or larger").tag(LibrarySizeFilter.atLeast1GB)
+                        Text("2 GB or larger").tag(LibrarySizeFilter.atLeast2GB)
+                    }
+                    Picker("Resolution", selection: $query.resolution) {
+                        Text("All videos").tag(LibraryFilter.all)
+                        Text("4K and larger").tag(LibraryFilter.uhd4K)
+                        Text("1080p").tag(LibraryFilter.fullHD)
+                        Text("720p and lower").tag(LibraryFilter.hdOrLower)
+                    }
+                } header: {
+                    Text("Filters")
+                } footer: {
+                    Text("All filters apply together. Sizes marked ≈ are estimates for originals stored in iCloud.")
+                }
+                Section {
+                    Button("Reset", role: .destructive) { query = LibraryQuery() }
+                        .disabled(query == LibraryQuery())
+                }
+            }
+            .navigationTitle("Sort and filter")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
 struct VideoThumbnailCell: View {
     let asset: VideoAsset
+    let size: VideoSizeInfo?
     let selected: Bool
     @State private var image: UIImage?
 
@@ -140,11 +225,13 @@ struct VideoThumbnailCell: View {
             }
             .clipped()
             .overlay(alignment: .bottom) {
-                HStack {
+                HStack(spacing: 4) {
                     Text(asset.resolutionClass.label).bold()
-                    Spacer()
+                    if let size = Formatters.size(size) { Text(size) }
+                    Spacer(minLength: 0)
                     Text(Formatters.duration(asset.duration))
                 }
+                .lineLimit(1)
                 .font(.caption2)
                 .foregroundStyle(.white)
                 .padding(4)
@@ -164,7 +251,10 @@ struct VideoThumbnailCell: View {
 
     private var accessibilityText: Text {
         let date = asset.creationDate.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? ""
-        return Text("Video, \(asset.resolutionClass.label), \(Formatters.duration(asset.duration)), \(date)")
+        guard let size = Formatters.size(size) else {
+            return Text("Video, \(asset.resolutionClass.label), \(Formatters.duration(asset.duration)), \(date)")
+        }
+        return Text("Video, \(asset.resolutionClass.label), \(size), \(Formatters.duration(asset.duration)), \(date)")
     }
 }
 
