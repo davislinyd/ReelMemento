@@ -987,6 +987,23 @@
         }
       }
     },
+    "Change the defaults in Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change the defaults in Settings."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可在「設定」中變更預設值。"
+          }
+        }
+      }
+    },
     "Check your network connection and try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -1242,6 +1259,23 @@
         }
       }
     },
+    "Confirm Compression": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm Compression"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認壓縮"
+          }
+        }
+      }
+    },
     "Connecting to iCloud…": {
       "extractionState": "manual",
       "localizations": {
@@ -1340,6 +1374,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "新「照片」項目的建立日期與位置"
+          }
+        }
+      }
+    },
+    "Custom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自訂"
           }
         }
       }
@@ -2670,6 +2721,23 @@
         }
       }
     },
+    "Off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉"
+          }
+        }
+      }
+    },
     "Oldest first": {
       "extractionState": "manual",
       "localizations": {
@@ -2683,6 +2751,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "最舊優先"
+          }
+        }
+      }
+    },
+    "On": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟"
           }
         }
       }
@@ -2942,6 +3027,40 @@
         }
       }
     },
+    "Parameter source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parameter source"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "參數來源"
+          }
+        }
+      }
+    },
+    "Parameters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parameters"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "參數"
+          }
+        }
+      }
+    },
     "Paused while your iPhone cools down.": {
       "extractionState": "manual",
       "localizations": {
@@ -3108,23 +3227,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "畫質"
-          }
-        }
-      }
-    },
-    "Quality may drop noticeably": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quality may drop noticeably"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "畫質可能明顯下降"
           }
         }
       }
@@ -3516,6 +3618,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "設定"
+          }
+        }
+      }
+    },
+    "Settings defaults": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings defaults"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定預設值"
           }
         }
       }

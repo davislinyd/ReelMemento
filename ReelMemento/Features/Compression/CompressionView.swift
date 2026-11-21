@@ -17,15 +17,24 @@ enum CodecSupport {
 struct CompressionView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppSettings.self) private var settings
-    @State private var profile: CompressionProfile = .default
+    /// Each compression either follows the Settings defaults or uses one-off custom parameters.
+    @State private var useDefaults = true
+    @State private var custom: CompressionProfile = .default
     @State private var codecAvailable: [OutputCodec: Bool] = [:]
     @State private var preflight: [String: String] = [:]   // assetID → unsupported reason
     @State private var quality: [String: [QualityWarning]] = [:]   // assetID → expected quality issues
     @State private var qualityUnchecked = 0                        // originals only in iCloud
-    @State private var confirmQuality = false
+    @State private var confirming = false
 
     private struct QualityKey: Equatable {
         var selection: Set<String>; var resolution: ResolutionPreset; var codec: OutputCodec; var quality: QualityLevel
+    }
+
+    private var profile: CompressionProfile { useDefaults ? settings.profile : custom }
+
+    /// Shows the effective value; edits only ever land in the custom profile (controls are disabled otherwise).
+    private func binding<T>(_ keyPath: WritableKeyPath<CompressionProfile, T>) -> Binding<T> {
+        Binding(get: { profile[keyPath: keyPath] }, set: { custom[keyPath: keyPath] = $0 })
     }
 
     var body: some View {
@@ -59,17 +68,32 @@ struct CompressionView: View {
             }
 
             Section {
-                Picker("Resolution", selection: $profile.resolution) {
-                    ForEach(ResolutionPreset.allCases) { Text($0.label).tag($0) }
+                Picker("Parameters", selection: $useDefaults) {
+                    Text("Settings defaults").tag(true)
+                    Text("Custom").tag(false)
                 }
-                Picker("Codec", selection: $profile.codec) {
-                    ForEach(OutputCodec.allCases) { codec in
-                        Text(codec.displayName).tag(codec)
+                .pickerStyle(.segmented)
+            } header: {
+                Text("Parameters")
+            } footer: {
+                if useDefaults { Text("Change the defaults in Settings.") }
+            }
+
+            Section {
+                Group {
+                    Picker("Resolution", selection: binding(\.resolution)) {
+                        ForEach(ResolutionPreset.allCases) { Text($0.label).tag($0) }
+                    }
+                    Picker("Codec", selection: binding(\.codec)) {
+                        ForEach(OutputCodec.allCases) { codec in
+                            Text(codec.displayName).tag(codec)
+                        }
+                    }
+                    Picker("Quality", selection: binding(\.quality)) {
+                        ForEach(QualityLevel.allCases) { Text($0.label).tag($0) }
                     }
                 }
-                Picker("Quality", selection: $profile.quality) {
-                    ForEach(QualityLevel.allCases) { Text($0.label).tag($0) }
-                }
+                .disabled(useDefaults)
                 if codecAvailable[profile.codec] == false {
                     Label("\(profile.codec.displayName) encoding isn't available on this device.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.red)
@@ -81,9 +105,12 @@ struct CompressionView: View {
             }
 
             Section {
-                Toggle("Strict metadata verification", isOn: $profile.strictMode)
-                Toggle("Keep favorite status", isOn: $profile.preserveFavorite)
-                Toggle("Add to the same albums", isOn: $profile.preserveAlbums)
+                Group {
+                    Toggle("Strict metadata verification", isOn: binding(\.strictMode))
+                    Toggle("Keep favorite status", isOn: binding(\.preserveFavorite))
+                    Toggle("Add to the same albums", isOn: binding(\.preserveAlbums))
+                }
+                .disabled(useDefaults)
                 LabeledContent("Original videos") {
                     Label("Always kept", systemImage: "lock.fill").foregroundStyle(.green)
                 }
@@ -99,7 +126,7 @@ struct CompressionView: View {
                 LabeledContent("Processing", value: String(localized: "On this iPhone, one video at a time"))
                 LabeledContent("Result", value: String(localized: "New video in Photos"))
                 Button {
-                    if quality.isEmpty { start() } else { confirmQuality = true }
+                    confirming = true
                 } label: {
                     Label("Start Compression", systemImage: "play.fill").frame(maxWidth: .infinity)
                 }
@@ -108,24 +135,69 @@ struct CompressionView: View {
             }
         }
         .navigationTitle("Compress")
-        .alert("Quality may drop noticeably", isPresented: $confirmQuality) {
-            Button("Compress Anyway") { start() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(qualityLines.joined(separator: "\n\n"))
-        }
+        .sheet(isPresented: $confirming) { confirmationSheet }
         .task(id: QualityKey(selection: model.selection, resolution: profile.resolution, codec: profile.codec,
                              quality: profile.quality)) {
             await refreshQuality()
         }
+        .onChange(of: useDefaults) {
+            if !useDefaults { custom = settings.profile }
+        }
         .onAppear {
-            profile = settings.profile
             refreshPreflight()
             if codecAvailable.isEmpty {
                 for codec in OutputCodec.allCases { codecAvailable[codec] = CodecSupport.isAvailable(codec) }
             }
         }
         .onChange(of: model.selection) { refreshPreflight() }
+    }
+
+    /// Final review of the effective parameters; nothing is queued until the user confirms here.
+    private var confirmationSheet: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("Selected videos", value: "\(model.selection.count)")
+                    LabeledContent("Parameter source") {
+                        Text(useDefaults ? "Settings defaults" : "Custom")
+                    }
+                    if !preflight.isEmpty {
+                        Label("\(preflight.count) will be skipped as unsupported.", systemImage: "nosign")
+                            .foregroundStyle(.orange)
+                    }
+                }
+                Section("Output") {
+                    LabeledContent("Resolution") { Text(profile.resolution.label) }
+                    LabeledContent("Codec", value: profile.codec.displayName)
+                    LabeledContent("Quality") { Text(profile.quality.label) }
+                }
+                Section("Metadata & Safety") {
+                    LabeledContent("Strict metadata verification") { Text(profile.strictMode ? "On" : "Off") }
+                    LabeledContent("Keep favorite status") { Text(profile.preserveFavorite ? "On" : "Off") }
+                    LabeledContent("Add to the same albums") { Text(profile.preserveAlbums ? "On" : "Off") }
+                }
+                if !quality.isEmpty {
+                    Section {
+                        Label("\(quality.count) videos may lose noticeable quality.", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                        ForEach(qualityLines, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+                    }
+                }
+            }
+            .navigationTitle("Confirm Compression")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { confirming = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(quality.isEmpty ? "Start Compression" : "Compress Anyway") {
+                        confirming = false
+                        start()
+                    }
+                }
+            }
+        }
     }
 
     private func refreshPreflight() {
@@ -174,6 +246,7 @@ struct CompressionView: View {
         // Unsupported items are still queued so they show up with an explicit reason.
         model.queue.enqueue(assetIDs: ids, filenames: names, profile: profile)
         model.selection.removeAll()
+        useDefaults = true
         model.selectedTab = .activity
     }
 }
