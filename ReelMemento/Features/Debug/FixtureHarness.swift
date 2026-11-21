@@ -42,6 +42,14 @@ final class FixtureHarness {
     private var reportURL: URL { documents.appendingPathComponent("fixture_suite_report.json") }
     nonisolated static let albumTitle = "ReelMemento Test Fixtures"
 
+    /// The manifest is read at first use in every launch mode, so cleanup works after a normal
+    /// launch and no later save can overwrite it with an empty in-memory list.
+    private init() {
+        if let data = try? Data(contentsOf: manifestURL), let m = try? JSONDecoder().decode(Manifest.self, from: data) {
+            manifest = m
+        }
+    }
+
     func handleLaunch(model: AppModel) async {
         if UserDefaults.standard.bool(forKey: "RMDolbyVisionProbe") {
             await runDolbyVisionProbe(model: model)
@@ -445,6 +453,70 @@ final class FixtureHarness {
         }
     }
 
+    // MARK: Recovery when the manifest was lost
+
+    struct RecoveredItems {
+        var fixtures: [String] = []
+        var outputs: [String] = []
+        var clip: String?
+        var kept = 0
+        var all: [String] { fixtures + outputs + (clip.map { [$0] } ?? []) }
+    }
+    private(set) var recovered: RecoveredItems?
+
+    /// Finds test items by name without the manifest. Only runs under Limited access, where iOS
+    /// exposes nothing but the developer's selected test clip and items this app created.
+    /// Matches: synthetic fixtures (`RM_*.mov`), this app's outputs (`*_RM*.MOV`) and exactly one
+    /// 9–11 s clip. Everything else is reported as kept and never deleted.
+    func findTestItemsWithoutManifest(model: AppModel) {
+        recovered = nil
+        guard model.library.authorizationStatus() == .limited else {
+            status = "Recovery needs Limited Photos access (only the test clip selected). Nothing was searched."
+            return
+        }
+        var found = RecoveredItems()
+        var clipCandidates: [String] = []
+        for video in model.library.fetchVideos() {
+            let name = model.library.originalResourceInfo(for: video.id)?.filename ?? ""
+            if Self.isOutputName(name) {
+                found.outputs.append(video.id)
+            } else if Self.isFixtureName(name) {
+                found.fixtures.append(video.id)
+            } else if (9.0...11.0).contains(video.duration) {
+                clipCandidates.append(video.id)
+            } else {
+                found.kept += 1
+            }
+        }
+        if clipCandidates.count == 1 { found.clip = clipCandidates[0] } else { found.kept += clipCandidates.count }
+        recovered = found
+        status = "Found \(found.fixtures.count) fixture(s), \(found.outputs.count) output(s), \(found.clip == nil ? 0 : 1) test clip. "
+            + "\(found.kept) other item(s) will be kept."
+    }
+
+    func deleteRecovered() async {
+        guard let ids = recovered?.all, !ids.isEmpty else { status = "Nothing to delete."; return }
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+        do {
+            try await Self.delete(assets)
+            manifest = Manifest()
+            saveManifest()
+            recovered = nil
+            status = "Deleted \(assets.count) test item(s)."
+        } catch {
+            status = "Delete cancelled or failed: \(error.localizedDescription)"
+        }
+    }
+
+    nonisolated static func isFixtureName(_ name: String) -> Bool {
+        name.hasPrefix("RM_") && name.lowercased().hasSuffix(".mov")
+    }
+
+    nonisolated static func isOutputName(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        return ["_rm.mov", "_rm1080p.mov", "_rm720p.mov"].contains { lower.hasSuffix($0) }
+    }
+
     private nonisolated static func delete(_ assets: PHFetchResult<PHAsset>) async throws {
         try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(assets) }
     }
@@ -452,9 +524,6 @@ final class FixtureHarness {
     // MARK: Manifest
 
     func loadManifest(into guardrail: FixtureGuard) {
-        if let data = try? Data(contentsOf: manifestURL), let m = try? JSONDecoder().decode(Manifest.self, from: data) {
-            manifest = m
-        }
         guardrail.setAllowed(Set(manifest.assets.map(\.localIdentifier)))
     }
 
@@ -482,8 +551,19 @@ struct FixtureToolsView: View {
                     .disabled(!model.fixtureGuard.enabled || harness.isRunning)
                 Button("Delete test items from Photos", role: .destructive) { Task { await harness.deleteTestAssets() } }
             }
+            Section {
+                Button("Find test items without the manifest") { harness.findTestItemsWithoutManifest(model: model) }
+                    .accessibilityIdentifier("findTestItems")
+                if let found = harness.recovered, !found.all.isEmpty {
+                    Button("Delete \(found.all.count) found items", role: .destructive) { Task { await harness.deleteRecovered() } }
+                }
+            } footer: {
+                Text("Only with Limited Photos access. Matches RM_ test videos, ReelMemento outputs and one 9–11 s test clip; everything else is kept.")
+            }
             if !harness.status.isEmpty {
-                Section("Status") { Text(harness.status).font(.footnote.monospaced()) }
+                Section("Status") {
+                    Text(harness.status).font(.footnote.monospaced()).accessibilityIdentifier("fixtureToolsStatus")
+                }
             }
         }
         .navigationTitle("Test Fixtures")

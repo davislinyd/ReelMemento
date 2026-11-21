@@ -38,4 +38,24 @@ final class FixtureSuiteUITests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
     }
+
+    /// Read-only: opens the fixture tools in a NORMAL launch and taps "Find" (never "Delete").
+    func testFindTestItemsWithoutManifest() throws {
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons.element(boundBy: 3).tap()
+        let link = app.buttons["fixtureToolsLink"]
+        for _ in 0..<6 where !link.isHittable { app.swipeUp() }
+        link.tap()
+        let find = app.buttons["findTestItems"]
+        for _ in 0..<6 where !find.isHittable { app.swipeUp() }
+        find.tap()
+        let status = app.staticTexts["fixtureToolsStatus"]
+        for _ in 0..<6 where !status.exists { app.swipeUp() }
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        print("RECOVERY_STATUS: \(status.label)")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
 }

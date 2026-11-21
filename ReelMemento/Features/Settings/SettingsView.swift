@@ -42,6 +42,7 @@ struct SettingsView: View {
             #if DEBUG
             Section("Developer (Debug builds only)") {
                 NavigationLink("Synthetic test fixtures") { FixtureToolsView() }
+                    .accessibilityIdentifier("fixtureToolsLink")
             }
             #endif
         }

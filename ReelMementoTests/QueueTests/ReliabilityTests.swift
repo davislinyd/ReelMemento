@@ -173,4 +173,16 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertEqual(validator.compareDolbyVision(v, v, mode: .preserveOriginal, rpu: nil).0, .unverifiable)
         XCTAssertEqual(validator.compareDolbyVision(v, v, mode: .regenerate, rpu: nil).0, .changedAsExpected)
     }
+
+    func testRecoveryNameRulesOnlyMatchTestItems() {
+        #if DEBUG
+        XCTAssertTrue(FixtureHarness.isFixtureName("RM_4K_Landscape_HEVC_30fps.mov"))
+        XCTAssertTrue(FixtureHarness.isOutputName("RM_4K_Landscape_HEVC_30fps_RM1080p.MOV"))
+        XCTAssertTrue(FixtureHarness.isOutputName("IMG_1234_RM720p.MOV"))
+        XCTAssertFalse(FixtureHarness.isFixtureName("IMG_1234.MOV"))
+        XCTAssertFalse(FixtureHarness.isOutputName("IMG_1234.MOV"))
+        XCTAssertFalse(FixtureHarness.isOutputName("FARM_trip.MOV"))
+        XCTAssertFalse(FixtureHarness.isFixtureName("rm_notes.mov"))
+        #endif
+    }
 }
