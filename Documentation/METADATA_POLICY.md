@@ -38,6 +38,7 @@ otherwise **completedWithWarnings** (after import) or **failed** (before import)
 | Audio tracks (count, format, channels) | | ✓ | exact |
 | Dynamic range (transfer, primaries, matrix, bit depth) | | ✓ | exact; HDR never becomes SDR |
 | Dolby Vision per-frame metadata (RPU) | reported | | byte-identical on every frame to count as preserved; regenerated = expected change |
+| Timed metadata tracks (identifiers, samples, presented timing) | reported | | identical SHA-256 per track |
 | Brightness of sampled frames (10/50/90 %) | reported | | mean Δ ≤ 0.02, 99th-percentile Δ ≤ 0.03 (normalized 10-bit luma) |
 | Playback (frames decode at expected size) | | ✓ | — |
 | Photos creation date / location / media type | ✓ | | as above |
@@ -59,7 +60,7 @@ never relaxed.
 | --- | --- |
 | `com.apple.quicktime.content.identifier`, `live-photo.*` | would pair the copy with the original's Live Photo |
 | encoder / tool tags (`encoder`, `©too`) | describe the original encoder, not the new file |
-| timed metadata tracks | reported (count) but not copied in the MVP |
+| timed metadata track marking a Live Photo still frame (`still-image-time`) | would turn the copy into half of a Live Photo |
 
 Every source metadata item receives exactly one decision (written / intentionally excluded /
 unsupported), shown under **Not Copied** in the report.

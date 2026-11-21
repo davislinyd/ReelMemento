@@ -256,6 +256,10 @@ final class FixtureHarness {
         var luminanceStatus: String?
         var luminance: String?
         var luminanceDetail: String?
+        var timedMetadataStatus: String?
+        /// Per-sample timing differences of tracks whose digest differs (diagnostics).
+        var timingDiffs: [String]?
+        var timedMetadataDetail: String?
         var rpu: DolbyVisionRPU.Comparison?
         var seconds: Double
     }
@@ -264,6 +268,8 @@ final class FixtureHarness {
         var sourceDynamicRange: String?; var sourceCodec: String?; var sourceSize: String?
         var sourceFPS: Double?; var sourceBitrate: Double?; var sourceBytes: Int64?; var durationSeconds: Double?
         var sourceLuminance: String?
+        /// Track identifiers and sample counts only (no values).
+        var sourceTimedTracks: [String]?
         var variants: [ProbeVariant]
         /// Fraction of frames whose RPU is byte-identical between the two variants.
         var variantsIdenticalRatio: Double?
@@ -294,6 +300,55 @@ final class FixtureHarness {
         status = "Probe finished: " + (report.note ?? summary.joined(separator: ", "))
     }
 
+    /// Lists (pts, duration) differences per timed metadata track, matched by identifiers.
+    private nonisolated static func timingDiffs(source: URL, output: URL) async throws -> [String] {
+        func timings(_ url: URL) async throws -> [String: [(Double, Double, CMTimeScale)]] {
+            let asset = AVURLAsset(url: url)
+            var result: [String: [(Double, Double, CMTimeScale)]] = [:]
+            for track in try await asset.loadTracks(withMediaType: .metadata) {
+                let desc = try await track.load(.formatDescriptions).first
+                let key = (desc.flatMap { CMMetadataFormatDescriptionGetIdentifiers($0) as? [String] } ?? []).sorted().joined(separator: ",")
+                let reader = try AVAssetReader(asset: asset)
+                let out = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+                reader.add(out)
+                reader.startReading()
+                var list: [(Double, Double, CMTimeScale)] = []
+                while let s = out.copyNextSampleBuffer() {
+                    guard CMSampleBufferGetNumSamples(s) > 0 else { continue }
+                    let p = CMSampleBufferGetPresentationTimeStamp(s)
+                    list.append((p.seconds, CMSampleBufferGetDuration(s).seconds, p.timescale))
+                }
+                result[key] = list
+            }
+            return result
+        }
+        let a = try await timings(source), b = try await timings(output)
+        var lines: [String] = []
+        // Presentation ranges (after edit lists) of every track, plus the movie duration.
+        for (name, url) in [("source", source), ("output", output)] {
+            let asset = AVURLAsset(url: url)
+            var parts = [String(format: "%@ movie %.6f", name, try await asset.load(.duration).seconds)]
+            for track in try await asset.load(.tracks) {
+                let range = try await track.load(.timeRange)
+                let segments = try await track.load(.segments)
+                let ts = try await track.load(.naturalTimeScale)
+                parts.append(String(format: "%@#%d ts%d %.6f–%.6f edits=%d", track.mediaType.rawValue, track.trackID, ts,
+                                    range.start.seconds, range.end.seconds, segments.count))
+            }
+            lines.append(parts.joined(separator: " | "))
+        }
+        for (key, sa) in a {
+            guard let sb = b[key], sa.count == sb.count else { continue }
+            let diffs = zip(sa, sb).enumerated().filter { abs($1.0.0 - $1.1.0) > 1e-6 || abs($1.0.1 - $1.1.1) > 1e-6 }
+            guard !diffs.isEmpty else { continue }
+            lines.append("\(key): \(diffs.count) of \(sa.count) samples differ; timescale \(sa[0].2)→\(sb[0].2)")
+            for (i, pair) in diffs.prefix(4) + diffs.suffix(2) {
+                lines.append(String(format: "  #%d pts %.6f→%.6f dur %.6f→%.6f", i, pair.0.0, pair.1.0, pair.0.1, pair.1.1))
+            }
+        }
+        return lines
+    }
+
     private func writeProbe(_ report: ProbeReport) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -315,6 +370,9 @@ final class FixtureHarness {
             report.sourceBitrate = source.video?.estimatedDataRate
             report.sourceBytes = source.fileSize
             report.durationSeconds = source.durationSeconds
+            report.sourceTimedTracks = source.timedMetadataTracks?.map {
+                "\($0.formatSubtype) [\($0.label)] samples=\($0.sampleCount) bytes=\($0.payloadBytes) describesVideo=\($0.describesVideo)"
+            }
             if let reason = FormatInspector.unsupportedReason(snapshot: source, codec: .hevc) {
                 report.note = "Unsupported: \(reason)"
                 return report
@@ -329,8 +387,12 @@ final class FixtureHarness {
                 do {
                     var transcoder = VideoTranscoder()
                     transcoder.hdrMetadataMode = mode
-                    _ = try await transcoder.transcode(source: exported.fileURL, output: out, profile: .default) { _ in }
+                    let result = try await transcoder.transcode(source: exported.fileURL, output: out, profile: .default) { _ in }
                     let output = try await MetadataReader().read(fileURL: out)
+                    let timed = validator.compareTimedMetadata(source: source, output: output, decisions: result.writeDecisions)
+                    v.timedMetadataStatus = timed.0.rawValue
+                    v.timedMetadataDetail = timed.1
+                    if timed.0 == .mismatched { v.timingDiffs = try await Self.timingDiffs(source: exported.fileURL, output: out) }
                     v.outputBytes = output.fileSize
                     v.dynamicRange = output.video?.dynamicRangeDescription
                     if let sv = source.video, let ov = output.video {

@@ -139,6 +139,39 @@ struct VideoTranscoder: Sendable {
             audioPairs.append((pcmOut, aacIn)); audioModes.append("aac")
         }
 
+        // Timed metadata tracks (iPhone camera data): sample passthrough, linked to the new video track.
+        var decisions = plan.decisions
+        var metadataPairs: [(AVAssetReaderTrackOutput, AVAssetWriterInput)] = []
+        for track in try await asset.loadTracks(withMediaType: .metadata) {
+            let desc = try await track.load(.formatDescriptions).first
+            let ids = (desc.flatMap { CMMetadataFormatDescriptionGetIdentifiers($0) as? [String] } ?? []).sorted()
+            let label = ids.joined(separator: ", ")
+            if let reason = MetadataWriter.timedTrackExclusionReason(identifiers: ids) {
+                decisions.append(.init(scope: "timedMetadataTrack", identifier: label, disposition: .intentionallyExcluded, reason: reason))
+                continue
+            }
+            let out = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+            let input = AVAssetWriterInput(mediaType: .metadata, outputSettings: nil, sourceFormatHint: desc)
+            input.expectsMediaDataInRealTime = false
+            // Keep the source timescale; the writer's default (600) would round sample times.
+            let timescale = try await track.load(.naturalTimeScale)
+            if timescale > 0 { input.mediaTimeScale = timescale }
+            guard reader.canAdd(out), writer.canAdd(input) else {
+                decisions.append(.init(scope: "timedMetadataTrack", identifier: label, disposition: .rejectedByWriter,
+                                       reason: "The writer does not accept this metadata format."))
+                continue
+            }
+            reader.add(out)
+            writer.add(input)
+            let describesVideo = try await track.loadAssociatedTracks(ofType: .metadataReferent).contains { $0.mediaType == .video }
+            let association = AVAssetTrack.AssociationType.metadataReferent.rawValue
+            if describesVideo, input.canAddTrackAssociation(withTrackOf: videoIn, type: association) {
+                input.addTrackAssociation(withTrackOf: videoIn, type: association)
+            }
+            metadataPairs.append((out, input))
+            decisions.append(.init(scope: "timedMetadataTrack", identifier: label, disposition: .written, reason: nil))
+        }
+
         let scaler = try PixelScaler(needsScaling: target != natural)
 
         guard reader.startReading() else {
@@ -172,10 +205,15 @@ struct VideoTranscoder: Sendable {
                 pair.1.append(sample)
             }
         }
+        let metadataPumps = metadataPairs.enumerated().map { i, pair in
+            SamplePump(output: pair.0, input: pair.1, label: "metadata\(i)", session: session) { sample in
+                pair.1.append(sample)
+            }
+        }
 
         let succeeded = await withTaskCancellationHandler {
             await withTaskGroup(of: Bool.self) { group in
-                for pump in [videoPump] + audioPumps {
+                for pump in [videoPump] + audioPumps + metadataPumps {
                     group.addTask { await pump.run() }
                 }
                 var all = true
@@ -200,6 +238,8 @@ struct VideoTranscoder: Sendable {
             if let readerError { throw ReelMementoError.corruptSource(readerError) }
             throw ReelMementoError.exportFailed(writerError ?? "append failed")
         }
+        // End exactly where the original ends so the movie duration matches the source.
+        writer.endSession(atSourceTime: duration)
         onFinalize()
         await writer.finishWriting()
         guard writer.status == .completed else {
@@ -213,7 +253,7 @@ struct VideoTranscoder: Sendable {
             encodedWidth: Int(target.width), encodedHeight: Int(target.height),
             expectation: .init(displayWidth: Int(display.width), displayHeight: Int(display.height), codec: profile.codec,
                               hdrMetadata: hdrMode),
-            writeDecisions: plan.decisions,
+            writeDecisions: decisions,
             audioModes: audioModes,
             targetBitrate: bitrate,
             hdrMetadata: hdrMode

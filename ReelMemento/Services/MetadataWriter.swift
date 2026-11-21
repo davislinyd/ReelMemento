@@ -19,6 +19,17 @@ struct MetadataWriter: Sendable {
     /// Key spaces natively stored by a QuickTime movie.
     static let compatibleKeySpaces: Set<AVMetadataKeySpace> = [.quickTimeMetadata, .quickTimeUserData]
 
+    /// Timed metadata tracks are copied unless they mark a Live Photo still frame or carry the
+    /// pairing identifier. `live-photo-info` is recorded in every iPhone video and does not pair.
+    static func timedTrackExclusionReason(identifiers: [String]) -> String? {
+        for id in identifiers.map({ $0.lowercased() }) {
+            if id.contains("still-image-time") || id.contains("com.apple.quicktime.content.identifier") {
+                return "Live Photo still-frame marker; it does not apply to a standalone compressed video."
+            }
+        }
+        return nil
+    }
+
     /// Identifiers that must not be copied, with the reason reported to the user.
     static func exclusionReason(for identifier: String) -> String? {
         let lower = identifier.lowercased()

@@ -144,6 +144,26 @@ struct MetadataSnapshot: Codable, Hashable, Sendable {
 
     var metadataItems: [RawMetadataItem]
     var photos: PhotosProperties?
+    /// Per-track detail of the timed metadata tracks (nil in reports written before it existed).
+    var timedMetadataTracks: [TimedMetadataTrackInfo]? = nil
+}
+
+/// A timed metadata track (e.g. iPhone `mebx` camera data). The digest covers every sample's
+/// presentation time, duration and payload bytes, so two tracks with the same digest are identical.
+struct TimedMetadataTrackInfo: Codable, Hashable, Sendable {
+    var formatSubtype: String
+    var identifiers: [String]
+    var sampleCount: Int
+    var payloadBytes: Int
+    var digest: String
+    /// Digest over payload bytes only (nil in older reports); tells content and timing differences apart.
+    var payloadDigest: String? = nil
+    var firstTime: Double? = nil
+    var endTime: Double? = nil
+    /// Linked to the video track with a `cdsc` (content describes) reference.
+    var describesVideo: Bool
+
+    var label: String { identifiers.joined(separator: ", ") }
 }
 
 extension MetadataSnapshot {

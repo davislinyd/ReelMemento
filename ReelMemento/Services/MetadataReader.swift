@@ -1,3 +1,4 @@
+import CryptoKit
 import AVFoundation
 import CoreMedia
 import Foundation
@@ -29,6 +30,7 @@ struct MetadataReader: Sendable {
         var video: VideoTrackInfo?
         var videoCount = 0, timedCount = 0, otherCount = 0
         var audio: [AudioTrackInfo] = []
+        var timedTracks: [TimedMetadataTrackInfo] = []
 
         for track in try await asset.load(.tracks) {
             switch track.mediaType {
@@ -41,6 +43,7 @@ struct MetadataReader: Sendable {
                 rawItems += await Self.rawItems(try await Self.trackMetadata(track), scope: "audioTrack")
             case .metadata:
                 timedCount += 1
+                timedTracks.append(try await Self.timedMetadataInfo(track, asset: asset))
             default:
                 otherCount += 1
             }
@@ -58,7 +61,8 @@ struct MetadataReader: Sendable {
             durationSeconds: duration.seconds.isFinite ? duration.seconds : 0,
             video: video, videoTrackCount: videoCount, audioTracks: audio,
             timedMetadataTrackCount: timedCount, otherTrackCount: otherCount,
-            metadataItems: rawItems, photos: photos
+            metadataItems: rawItems, photos: photos,
+            timedMetadataTracks: timedTracks
         )
     }
 
@@ -116,6 +120,59 @@ struct MetadataReader: Sendable {
         }
         if atoms["avcC"] != nil { return 8 }
         return nil
+    }
+
+    /// Identifiers come from the format description; the digest is computed over all samples
+    /// (passthrough read, no decoding).
+    static func timedMetadataInfo(_ track: AVAssetTrack, asset: AVAsset) async throws -> TimedMetadataTrackInfo {
+        let desc = try await track.load(.formatDescriptions).first
+        let subtype = desc.map { FourCC.string(CMFormatDescriptionGetMediaSubType($0)) } ?? "unknown"
+        let identifiers = (desc.flatMap { CMMetadataFormatDescriptionGetIdentifiers($0) as? [String] } ?? []).sorted()
+        let describes = try await track.loadAssociatedTracks(ofType: .metadataReferent)
+        let describesVideo = describes.contains { $0.mediaType == .video }
+        // Timing is compared as presented: a sample running past the track's edit is cut there,
+        // whether the file stores that cut in an edit list or in the sample duration.
+        let presentedEnd = try await track.load(.timeRange).end
+
+        var hasher = SHA256()
+        var payloadHasher = SHA256()
+        var count = 0, bytes = 0
+        var first: Double?, end: Double?
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+        reader.add(output)
+        if reader.startReading() {
+            // Marker buffers (no samples: empty edits, end-of-data) are container bookkeeping that
+            // writers add on their own; only real samples are compared.
+            while let sample = output.copyNextSampleBuffer() {
+                guard CMSampleBufferGetNumSamples(sample) > 0 else { continue }
+                count += 1
+                let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+                var dur = CMSampleBufferGetDuration(sample)
+                if pts.isNumeric, dur.isNumeric, presentedEnd.isNumeric, CMTimeAdd(pts, dur) > presentedEnd {
+                    dur = CMTimeMaximum(.zero, CMTimeSubtract(presentedEnd, pts))
+                }
+                let timing = [pts, dur].map { $0.isNumeric ? Int64(($0.seconds * 1_000_000).rounded()) : -1 }
+                timing.withUnsafeBytes { hasher.update(bufferPointer: $0) }
+                if pts.isNumeric {
+                    first = min(first ?? pts.seconds, pts.seconds)
+                    end = max(end ?? 0, pts.seconds + (dur.isNumeric ? dur.seconds : 0))
+                }
+                if let block = CMSampleBufferGetDataBuffer(sample) {
+                    let length = CMBlockBufferGetDataLength(block)
+                    var data = Data(count: length)
+                    data.withUnsafeMutableBytes { _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: $0.baseAddress!) }
+                    hasher.update(data: data)
+                    payloadHasher.update(data: data)
+                    bytes += length
+                }
+            }
+        }
+        let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        return TimedMetadataTrackInfo(formatSubtype: subtype, identifiers: identifiers, sampleCount: count,
+                                      payloadBytes: bytes, digest: reader.status == .failed ? "unreadable" : digest,
+                                      payloadDigest: payloadHasher.finalize().map { String(format: "%02x", $0) }.joined(),
+                                      firstTime: first, endTime: end, describesVideo: describesVideo)
     }
 
     static func audioInfo(_ track: AVAssetTrack) async throws -> AudioTrackInfo {

@@ -153,4 +153,81 @@ final class TranscodingIntegrationTests: XCTestCase {
         }
         XCTAssertEqual(try Data(contentsOf: src), before, "source must never change")
     }
+
+    // MARK: Timed metadata
+
+    /// Writes a 1 s 640×360 H.264 movie with two timed metadata tracks describing the video:
+    /// a custom per-frame track (must be copied) and a Live Photo still-image-time track (excluded).
+    private func makeMovieWithTimedMetadata() async throws -> URL {
+        let url = workDir.appendingPathComponent("timed.mov")
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 640, AVVideoHeightKey: 360,
+        ])
+        let pixels = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: 640, kCVPixelBufferHeightKey as String: 360,
+        ])
+        writer.add(video)
+        func metadataInput(_ identifier: String) -> (AVAssetWriterInput, AVAssetWriterInputMetadataAdaptor) {
+            let spec: [String: Any] = [
+                kCMMetadataFormatDescriptionMetadataSpecificationKey_Identifier as String: identifier,
+                kCMMetadataFormatDescriptionMetadataSpecificationKey_DataType as String: kCMMetadataBaseDataType_UTF8 as String,
+            ]
+            var desc: CMFormatDescription?
+            CMMetadataFormatDescriptionCreateWithMetadataSpecifications(allocator: nil, metadataType: kCMMetadataFormatType_Boxed,
+                                                                        metadataSpecifications: [spec] as CFArray, formatDescriptionOut: &desc)
+            let input = AVAssetWriterInput(mediaType: .metadata, outputSettings: nil, sourceFormatHint: desc)
+            writer.add(input)
+            input.addTrackAssociation(withTrackOf: video, type: AVAssetTrack.AssociationType.metadataReferent.rawValue)
+            return (input, AVAssetWriterInputMetadataAdaptor(assetWriterInput: input))
+        }
+        let custom = metadataInput("mdta/com.reelmemento.test.frame-note")
+        let still = metadataInput("mdta/com.apple.quicktime.still-image-time")
+        XCTAssertTrue(writer.startWriting())
+        writer.startSession(atSourceTime: .zero)
+        for frame in 0..<30 {
+            let t = CMTime(value: CMTimeValue(frame), timescale: 30)
+            while !video.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+            var buffer: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, pixels.pixelBufferPool!, &buffer)
+            XCTAssertTrue(pixels.append(buffer!, withPresentationTime: t))
+            for (input, adaptor, value) in [(custom.0, custom.1, "frame \(frame)"), (still.0, still.1, "still")] where frame % 10 == 0 {
+                let item = AVMutableMetadataItem()
+                item.identifier = AVMetadataIdentifier(rawValue: input === custom.0 ? "mdta/com.reelmemento.test.frame-note"
+                                                                                       : "mdta/com.apple.quicktime.still-image-time")
+                item.dataType = kCMMetadataBaseDataType_UTF8 as String
+                item.value = value as NSString
+                while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+                XCTAssertTrue(adaptor.append(AVTimedMetadataGroup(items: [item],
+                    timeRange: CMTimeRange(start: t, duration: CMTime(value: 10, timescale: 30)))))
+            }
+        }
+        [video, custom.0, still.0].forEach { $0.markAsFinished() }
+        await writer.finishWriting()
+        XCTAssertEqual(writer.status, .completed, writer.error?.localizedDescription ?? "")
+        return url
+    }
+
+    func testTimedMetadataTracksAreCopiedByteForByte() async throws {
+        let src = try await makeMovieWithTimedMetadata()
+        let source = try await MetadataReader().read(fileURL: src)
+        XCTAssertEqual(source.timedMetadataTrackCount, 2)
+        XCTAssertTrue(source.timedMetadataTracks?.allSatisfy(\.describesVideo) == true)
+
+        let out = workDir.appendingPathComponent("timed-out.mov")
+        let result = try await VideoTranscoder().transcode(source: src, output: out, profile: .default) { _ in }
+        let output = try await MetadataReader().read(fileURL: out)
+        let validator = MetadataValidator(policy: MetadataPreservationPolicy(strictMode: true))
+        let row = validator.compareTimedMetadata(source: source, output: output, decisions: result.writeDecisions)
+        print("timed metadata: \(row.0) \(row.1 ?? "")")
+        XCTAssertEqual(output.timedMetadataTrackCount, 1, "only the custom track is copied")
+        let copied = try XCTUnwrap(output.timedMetadataTracks?.first)
+        let original = try XCTUnwrap(source.timedMetadataTracks?.first { $0.identifiers == copied.identifiers })
+        XCTAssertEqual(copied.identifiers, ["mdta/com.reelmemento.test.frame-note"])
+        XCTAssertEqual(copied.digest, original.digest)
+        XCTAssertTrue(copied.describesVideo)
+        XCTAssertEqual(row.0, .changedAsExpected)   // all copyable tracks identical; Live Photo track excluded
+        XCTAssertTrue(result.writeDecisions.contains { $0.scope == "timedMetadataTrack" && $0.disposition == .intentionallyExcluded })
+    }
 }

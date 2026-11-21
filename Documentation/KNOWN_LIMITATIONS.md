@@ -8,8 +8,12 @@
   offsets, so this is exact for them; letterboxed Dolby Vision sources would need offset rescaling.
 - ProRes, slow-motion (high frame rate), Cinematic, spatial and streamed videos are skipped.
 - Videos edited in Photos are skipped (only the original resource is processed; edits would be lost).
-- Timed metadata tracks are counted but not copied. A real iPhone 15 Pro HDR clip carries 5 of
-  them, so such videos finish as *completed with warnings* rather than *verified*.
+- Timed metadata tracks are copied sample for sample (payload, timing as presented, link to the
+  video track). Verified on an iPhone 15 Pro clip: video-orientation, detected-face,
+  live-photo-info, scene-illuminance and segment-identifier, 5/5 identical. Values are not
+  rewritten: a track that stores pixel coordinates would still refer to the original resolution
+  (the test clip's face track contained no faces, so this was not exercised).
+- Live Photo still-frame markers (`still-image-time`) are never copied.
 - `mvhd` creation time becomes the export time. Photos and the app use the QuickTime
   `creationdate` item and the PHAsset creation date, both preserved.
 - One job at a time, foreground only. If iOS suspends the app, the current job restarts on next
