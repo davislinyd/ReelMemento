@@ -1,0 +1,351 @@
+import AVFoundation
+import CoreMedia
+import Foundation
+import VideoToolbox
+
+struct TranscodeResult: Sendable {
+    var outputURL: URL
+    var encodedWidth: Int
+    var encodedHeight: Int
+    var expectation: MetadataValidator.Expectation
+    var writeDecisions: [MetadataWriteDecision]
+    /// Per audio track: "passthrough" or "aac".
+    var audioModes: [String]
+    var targetBitrate: Int
+}
+
+/// Streams a video through AVAssetReader → VTPixelTransferSession (hardware scaling) →
+/// AVAssetWriter. AVAssetExportSession is not used because its presets cannot guarantee the
+/// selected codec (prompt §5.3). Pixels are never rotated; the source transform is kept.
+struct VideoTranscoder: Sendable {
+    var metadataWriter = MetadataWriter()
+
+    /// - Parameter onFinalize: called when encoding is done and `finishWriting` starts writing the
+    ///   movie header, which is where AVAssetWriter embeds the metadata items.
+    func transcode(source: URL, output: URL, profile: CompressionProfile,
+                   onFinalize: @escaping @Sendable () -> Void = {},
+                   progress: @escaping @Sendable (Double) -> Void) async throws -> TranscodeResult {
+        let asset = AVURLAsset(url: source, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let duration = try await asset.load(.duration)
+        guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
+            throw ReelMementoError.unsupportedFormat(String(localized: "No video track"))
+        }
+        let audioTracks = try await asset.loadTracks(withMediaType: .audio)
+        let (natural, transform, fps, sourceRate, descs) = try await videoTrack.load(
+            .naturalSize, .preferredTransform, .nominalFrameRate, .estimatedDataRate, .formatDescriptions)
+
+        let target = VideoGeometry.targetNaturalSize(natural: natural, transform: transform, preset: profile.resolution)
+        let outTransform = VideoGeometry.scaledTransform(transform, from: natural, to: target)
+        let display = VideoGeometry.displaySize(natural: target, transform: outTransform)
+        let bitrate = Self.targetBitrate(width: Int(target.width), height: Int(target.height), fps: Double(fps),
+                                         codec: profile.codec, sourceBitrate: Double(sourceRate))
+        let plan = try await metadataWriter.plan(for: asset)
+
+        // Reader
+        let reader: AVAssetReader
+        do { reader = try AVAssetReader(asset: asset) } catch {
+            throw ReelMementoError.corruptSource(error.localizedDescription)
+        }
+        let videoOut = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+        ])
+        videoOut.alwaysCopiesSampleData = false
+        guard reader.canAdd(videoOut) else { throw ReelMementoError.corruptSource("reader cannot add video output") }
+        reader.add(videoOut)
+
+        // Writer
+        try? FileManager.default.removeItem(at: output)
+        let writer: AVAssetWriter
+        do { writer = try AVAssetWriter(outputURL: output, fileType: .mov) } catch {
+            throw ReelMementoError.exportFailed(error.localizedDescription)
+        }
+        writer.shouldOptimizeForNetworkUse = false
+        writer.metadata = plan.assetItems
+
+        let videoSettings = Self.videoSettings(codec: profile.codec, size: target, bitrate: bitrate, fps: Double(fps),
+                                               format: descs.first)
+        // Never fall back silently to another codec (prompt §5.3).
+        guard writer.canApply(outputSettings: videoSettings, forMediaType: .video) else {
+            throw ReelMementoError.codecUnavailable(profile.codec)
+        }
+        let videoIn = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+        videoIn.transform = outTransform
+        videoIn.expectsMediaDataInRealTime = false
+        videoIn.metadata = plan.videoTrackItems
+        guard writer.canAdd(videoIn) else { throw ReelMementoError.codecUnavailable(profile.codec) }
+        writer.add(videoIn)
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: videoIn, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+            kCVPixelBufferWidthKey as String: Int(target.width),
+            kCVPixelBufferHeightKey as String: Int(target.height),
+            kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
+        ])
+
+        // Audio: passthrough when the writer accepts the source format, otherwise AAC.
+        var audioPairs: [(AVAssetReaderTrackOutput, AVAssetWriterInput)] = []
+        var audioModes: [String] = []
+        for (index, track) in audioTracks.enumerated() {
+            let fmt = try await track.load(.formatDescriptions).first
+            let items = index < plan.audioTrackItems.count ? plan.audioTrackItems[index] : []
+            let passOut = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+            let passIn = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: fmt)
+            if reader.canAdd(passOut), writer.canAdd(passIn) {
+                passIn.expectsMediaDataInRealTime = false
+                passIn.metadata = items
+                reader.add(passOut); writer.add(passIn)
+                audioPairs.append((passOut, passIn)); audioModes.append("passthrough")
+                continue
+            }
+            guard let fmt, let aac = Self.aacSettings(for: fmt) else {
+                throw ReelMementoError.unsupportedFormat(String(localized: "Audio format can't be preserved"))
+            }
+            let pcmOut = AVAssetReaderTrackOutput(track: track, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM])
+            let aacIn = AVAssetWriterInput(mediaType: .audio, outputSettings: aac)
+            guard reader.canAdd(pcmOut), writer.canAdd(aacIn) else {
+                throw ReelMementoError.unsupportedFormat(String(localized: "Audio format can't be preserved"))
+            }
+            aacIn.expectsMediaDataInRealTime = false
+            aacIn.metadata = items
+            reader.add(pcmOut); writer.add(aacIn)
+            audioPairs.append((pcmOut, aacIn)); audioModes.append("aac")
+        }
+
+        let scaler = try PixelScaler(needsScaling: target != natural)
+
+        guard reader.startReading() else {
+            throw ReelMementoError.corruptSource(reader.error?.localizedDescription ?? "startReading failed")
+        }
+        guard writer.startWriting() else {
+            reader.cancelReading()
+            throw ReelMementoError.exportFailed(writer.error?.localizedDescription ?? "startWriting failed")
+        }
+        writer.startSession(atSourceTime: .zero)
+
+        let session = TranscodeSession(reader: reader, writer: writer)
+        let totalSeconds = max(duration.seconds, 0.001)
+
+        let videoPump = SamplePump(output: videoOut, input: videoIn, label: "video", session: session) { sample in
+            guard let src = CMSampleBufferGetImageBuffer(sample) else { return true } // non-image marker buffers
+            let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+            let buffer: CVPixelBuffer
+            if scaler.needsScaling {
+                guard let pool = adaptor.pixelBufferPool, let dst = scaler.scale(src, pool: pool) else { return false }
+                buffer = dst
+            } else {
+                buffer = src
+            }
+            guard adaptor.append(buffer, withPresentationTime: pts) else { return false }
+            if pts.isNumeric { progress(min(1, pts.seconds / totalSeconds)) }
+            return true
+        }
+        let audioPumps = audioPairs.enumerated().map { i, pair in
+            SamplePump(output: pair.0, input: pair.1, label: "audio\(i)", session: session) { sample in
+                pair.1.append(sample)
+            }
+        }
+
+        let succeeded = await withTaskCancellationHandler {
+            await withTaskGroup(of: Bool.self) { group in
+                for pump in [videoPump] + audioPumps {
+                    group.addTask { await pump.run() }
+                }
+                var all = true
+                for await ok in group { all = all && ok }
+                return all
+            }
+        } onCancel: {
+            session.cancel()
+        }
+
+        if session.isCancelled || Task.isCancelled {
+            writer.cancelWriting()
+            try? FileManager.default.removeItem(at: output)
+            throw CancellationError()
+        }
+        guard succeeded, reader.status == .completed else {
+            let readerError = reader.error?.localizedDescription
+            let writerError = writer.error?.localizedDescription
+            reader.cancelReading()
+            writer.cancelWriting()
+            try? FileManager.default.removeItem(at: output)
+            if let readerError { throw ReelMementoError.corruptSource(readerError) }
+            throw ReelMementoError.exportFailed(writerError ?? "append failed")
+        }
+        onFinalize()
+        await writer.finishWriting()
+        guard writer.status == .completed else {
+            try? FileManager.default.removeItem(at: output)
+            throw ReelMementoError.exportFailed(writer.error?.localizedDescription ?? "finishWriting status \(writer.status.rawValue)")
+        }
+        progress(1)
+
+        return TranscodeResult(
+            outputURL: output,
+            encodedWidth: Int(target.width), encodedHeight: Int(target.height),
+            expectation: .init(displayWidth: Int(display.width), displayHeight: Int(display.height), codec: profile.codec),
+            writeDecisions: plan.decisions,
+            audioModes: audioModes,
+            targetBitrate: bitrate
+        )
+    }
+
+    // MARK: - Settings
+
+    /// Bits-per-pixel heuristic (HEVC ≈ 0.10, H.264 ≈ 0.16 bpp at 30 fps; frame rates above 30 add
+    /// half their extra cost). Capped at 90 % of the source bitrate so a re-encode never inflates
+    /// the stream; whether the *file* got smaller is still checked from real sizes afterwards.
+    static func targetBitrate(width: Int, height: Int, fps: Double, codec: OutputCodec, sourceBitrate: Double) -> Int {
+        let bpp = codec == .hevc ? 0.10 : 0.16
+        let f = fps > 0 ? fps : 30
+        let effectiveFPS = f <= 30 ? f : 30 + (f - 30) * 0.5
+        var rate = Double(width * height) * effectiveFPS * bpp
+        if sourceBitrate > 0 { rate = min(rate, sourceBitrate * 0.9) }
+        return max(Int(rate), 500_000)
+    }
+
+    static func videoSettings(codec: OutputCodec, size: CGSize, bitrate: Int, fps: Double,
+                              format: CMFormatDescription?) -> [String: Any] {
+        var compression: [String: Any] = [
+            AVVideoAverageBitRateKey: bitrate,
+            AVVideoExpectedSourceFrameRateKey: fps > 0 ? fps : 30,
+            AVVideoProfileLevelKey: codec == .hevc
+                ? kVTProfileLevel_HEVC_Main_AutoLevel as String
+                : AVVideoProfileLevelH264HighAutoLevel,
+        ]
+        if codec == .h264 { compression[AVVideoH264EntropyModeKey] = AVVideoH264EntropyModeCABAC }
+        var settings: [String: Any] = [
+            AVVideoCodecKey: codec == .hevc ? AVVideoCodecType.hevc : AVVideoCodecType.h264,
+            AVVideoWidthKey: Int(size.width),
+            AVVideoHeightKey: Int(size.height),
+            AVVideoCompressionPropertiesKey: compression,
+        ]
+        // Carry the source color tags over only when all three are recorded; never invent them.
+        if let format, let ext = CMFormatDescriptionGetExtensions(format) as? [String: Any],
+           let p = ext[kCMFormatDescriptionExtension_ColorPrimaries as String] as? String,
+           let t = ext[kCMFormatDescriptionExtension_TransferFunction as String] as? String,
+           let m = ext[kCMFormatDescriptionExtension_YCbCrMatrix as String] as? String {
+            settings[AVVideoColorPropertiesKey] = [
+                AVVideoColorPrimariesKey: p, AVVideoTransferFunctionKey: t, AVVideoYCbCrMatrixKey: m,
+            ]
+        }
+        return settings
+    }
+
+    static func aacSettings(for format: CMFormatDescription) -> [String: Any]? {
+        guard let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee else { return nil }
+        let channels = Int(asbd.mChannelsPerFrame)
+        var settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVNumberOfChannelsKey: channels,
+            AVSampleRateKey: asbd.mSampleRate,
+            AVEncoderBitRateKey: min(64_000 * max(channels, 1), 320_000),
+        ]
+        if channels > 2 {
+            var size = 0
+            guard let layout = CMAudioFormatDescriptionGetChannelLayout(format, sizeOut: &size), size > 0 else { return nil }
+            settings[AVChannelLayoutKey] = Data(bytes: layout, count: size)
+        }
+        return settings
+    }
+}
+
+// MARK: - Helpers
+
+/// Hardware scaling via VideoToolbox. Used only from the video pump's serial queue.
+private final class PixelScaler: @unchecked Sendable {
+    let needsScaling: Bool
+    private var session: VTPixelTransferSession?
+
+    init(needsScaling: Bool) throws {
+        self.needsScaling = needsScaling
+        guard needsScaling else { return }
+        var s: VTPixelTransferSession?
+        let status = VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &s)
+        guard status == noErr, let s else { throw ReelMementoError.exportFailed("VTPixelTransferSessionCreate \(status)") }
+        VTSessionSetProperty(s, key: kVTPixelTransferPropertyKey_ScalingMode, value: kVTScalingMode_Normal)
+        session = s
+    }
+
+    func scale(_ src: CVPixelBuffer, pool: CVPixelBufferPool) -> CVPixelBuffer? {
+        guard let session else { return nil }
+        var dst: CVPixelBuffer?
+        guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &dst) == kCVReturnSuccess, let dst else { return nil }
+        guard VTPixelTransferSessionTransferImage(session, from: src, to: dst) == noErr else { return nil }
+        CVBufferPropagateAttachments(src, dst)
+        return dst
+    }
+
+    deinit {
+        if let session { VTPixelTransferSessionInvalidate(session) }
+    }
+}
+
+/// Shared cancellation state for one transcode. Reader/writer are only touched for cancellation.
+private final class TranscodeSession: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cancelled = false
+    private let reader: AVAssetReader
+    private let writer: AVAssetWriter
+
+    init(reader: AVAssetReader, writer: AVAssetWriter) {
+        self.reader = reader
+        self.writer = writer
+    }
+
+    var isCancelled: Bool { lock.withLock { cancelled } }
+
+    func cancel() {
+        lock.withLock { cancelled = true }
+        reader.cancelReading()
+    }
+}
+
+/// Moves samples from one reader output to one writer input on its own serial queue.
+/// `@unchecked Sendable` is justified: all mutable state is confined to `queue`.
+private final class SamplePump: @unchecked Sendable {
+    private let output: AVAssetReaderOutput
+    private let input: AVAssetWriterInput
+    private let queue: DispatchQueue
+    private let session: TranscodeSession
+    private let append: (CMSampleBuffer) -> Bool
+    private var finished = false
+
+    init(output: AVAssetReaderOutput, input: AVAssetWriterInput, label: String,
+         session: TranscodeSession, append: @escaping (CMSampleBuffer) -> Bool) {
+        self.output = output
+        self.input = input
+        self.queue = DispatchQueue(label: "com.reelmemento.pump.\(label)", qos: .userInitiated)
+        self.session = session
+        self.append = append
+    }
+
+    /// Returns true when all samples were appended and the input was marked finished.
+    func run() async -> Bool {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            input.requestMediaDataWhenReady(on: queue) { [self] in
+                guard !finished else { return }
+                while input.isReadyForMoreMediaData {
+                    if session.isCancelled {
+                        finish(false, continuation)
+                        return
+                    }
+                    guard let sample = output.copyNextSampleBuffer() else {
+                        finish(true, continuation)
+                        return
+                    }
+                    if !append(sample) {
+                        finish(false, continuation)
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    private func finish(_ ok: Bool, _ continuation: CheckedContinuation<Bool, Never>) {
+        guard !finished else { return }
+        finished = true
+        input.markAsFinished()
+        continuation.resume(returning: ok)
+    }
+}

@@ -1,0 +1,18 @@
+# Xcode
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+.swiftpm/
+
+# Local agent state
+.ai/status.json
+
+# Local test outputs / reports pulled from simulator or device
+TestOutput/
+*.report.json
+
+# macOS
+.DS_Store
+ReelMementoTests/Fixtures/*.mov

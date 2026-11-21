@@ -1,0 +1,182 @@
+import AVFoundation
+import CoreMedia
+import Foundation
+import UniformTypeIdentifiers
+
+/// Reads media-file metadata (domain B) into a `MetadataSnapshot`.
+/// Reads every available metadata format, not only `commonMetadata`, plus per-track metadata.
+struct MetadataReader: Sendable {
+
+    func read(fileURL: URL, sourceAssetIdentifier: String? = nil, photos: PhotosProperties? = nil) async throws -> MetadataSnapshot {
+        let asset = AVURLAsset(url: fileURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        var snapshot = try await read(asset: asset, sourceAssetIdentifier: sourceAssetIdentifier, photos: photos)
+        snapshot.filename = photos?.originalFilename ?? fileURL.lastPathComponent
+        snapshot.containerType = UTType(filenameExtension: fileURL.pathExtension)?.identifier
+        if let size = try? fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+            snapshot.fileSize = Int64(size)
+        }
+        return snapshot
+    }
+
+    func read(asset: AVAsset, sourceAssetIdentifier: String? = nil, photos: PhotosProperties? = nil) async throws -> MetadataSnapshot {
+        let (duration, formats) = try await asset.load(.duration, .availableMetadataFormats)
+        var assetItems: [AVMetadataItem] = []
+        for format in formats {
+            assetItems += try await asset.loadMetadata(for: format)
+        }
+        var rawItems = await Self.rawItems(assetItems, scope: "asset")
+
+        var video: VideoTrackInfo?
+        var videoCount = 0, timedCount = 0, otherCount = 0
+        var audio: [AudioTrackInfo] = []
+
+        for track in try await asset.load(.tracks) {
+            switch track.mediaType {
+            case .video:
+                videoCount += 1
+                if video == nil { video = try await Self.videoInfo(track) }
+                rawItems += await Self.rawItems(try await Self.trackMetadata(track), scope: "videoTrack")
+            case .audio:
+                audio.append(try await Self.audioInfo(track))
+                rawItems += await Self.rawItems(try await Self.trackMetadata(track), scope: "audioTrack")
+            case .metadata:
+                timedCount += 1
+            default:
+                otherCount += 1
+            }
+        }
+
+        let capture = await Self.captureFields(assetItems)
+        return MetadataSnapshot(
+            capturedAt: Date(),
+            sourceAssetIdentifier: sourceAssetIdentifier,
+            filename: nil, containerType: nil, fileSize: nil,
+            captureDate: capture.date, captureDateRaw: capture.dateRaw,
+            captureUTCOffsetSeconds: capture.offset,
+            location: capture.location, locationRaw: capture.locationRaw,
+            make: capture.make, model: capture.model, software: capture.software,
+            durationSeconds: duration.seconds.isFinite ? duration.seconds : 0,
+            video: video, videoTrackCount: videoCount, audioTracks: audio,
+            timedMetadataTrackCount: timedCount, otherTrackCount: otherCount,
+            metadataItems: rawItems, photos: photos
+        )
+    }
+
+    // MARK: - Tracks
+
+    private static func trackMetadata(_ track: AVAssetTrack) async throws -> [AVMetadataItem] {
+        var items: [AVMetadataItem] = []
+        for format in try await track.load(.availableMetadataFormats) {
+            items += try await track.loadMetadata(for: format)
+        }
+        return items
+    }
+
+    static func videoInfo(_ track: AVAssetTrack) async throws -> VideoTrackInfo {
+        let (natural, transform, fps, minFrame, rate, descs) = try await track.load(
+            .naturalSize, .preferredTransform, .nominalFrameRate, .minFrameDuration, .estimatedDataRate, .formatDescriptions)
+        let display = VideoGeometry.displaySize(natural: natural, transform: transform)
+        let desc = descs.first
+        let codec = desc.map { FourCC.string(CMFormatDescriptionGetMediaSubType($0)) } ?? "unknown"
+        let ext = desc.flatMap { CMFormatDescriptionGetExtensions($0) as? [String: Any] } ?? [:]
+        let primaries = ext[kCMFormatDescriptionExtension_ColorPrimaries as String] as? String
+        let transfer = ext[kCMFormatDescriptionExtension_TransferFunction as String] as? String
+        let matrix = ext[kCMFormatDescriptionExtension_YCbCrMatrix as String] as? String
+        let atoms = ext[kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms as String] as? [String: Any] ?? [:]
+        let isDolbyVision = ["dvh1", "dvhe", "dva1", "dvav"].contains(codec)
+            || atoms.keys.contains { ["dvcC", "dvvC", "dvwC"].contains($0) }
+        let hdrTransfers: Set<String> = [
+            kCVImageBufferTransferFunction_ITU_R_2100_HLG as String,
+            kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String,
+        ]
+        let isHDR = isDolbyVision || transfer.map(hdrTransfers.contains) == true
+        let t = AffineTransformValue(transform)
+        return VideoTrackInfo(
+            codec: codec,
+            naturalWidth: Int(natural.width), naturalHeight: Int(natural.height),
+            displayWidth: Int(display.width), displayHeight: Int(display.height),
+            rotationDegrees: MetadataNormalizer.rotationDegrees(t), transform: t,
+            nominalFrameRate: Double(fps),
+            minFrameDurationSeconds: minFrame.isValid && minFrame.seconds > 0 ? minFrame.seconds : nil,
+            estimatedDataRate: Double(rate),
+            colorPrimaries: primaries, transferFunction: transfer, yCbCrMatrix: matrix,
+            isHDR: isHDR, isDolbyVision: isDolbyVision
+        )
+    }
+
+    static func audioInfo(_ track: AVAssetTrack) async throws -> AudioTrackInfo {
+        let descs = try await track.load(.formatDescriptions)
+        guard let desc = descs.first,
+              let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc)?.pointee else {
+            return AudioTrackInfo(formatID: "unknown", channelCount: 0, sampleRate: 0)
+        }
+        return AudioTrackInfo(formatID: FourCC.string(asbd.mFormatID),
+                              channelCount: Int(asbd.mChannelsPerFrame), sampleRate: asbd.mSampleRate)
+    }
+
+    // MARK: - Metadata items
+
+    static func rawItems(_ items: [AVMetadataItem], scope: String) async -> [RawMetadataItem] {
+        var result: [RawMetadataItem] = []
+        for item in items {
+            let (string, number, date, data) = ((try? await item.load(.stringValue)) ?? nil,
+                                                (try? await item.load(.numberValue)) ?? nil,
+                                                (try? await item.load(.dateValue)) ?? nil,
+                                                (try? await item.load(.dataValue)) ?? nil)
+            result.append(RawMetadataItem(
+                scope: scope,
+                keySpace: item.keySpace?.rawValue,
+                identifier: item.identifier?.rawValue,
+                dataType: item.dataType,
+                extendedLanguageTag: item.extendedLanguageTag,
+                locale: item.locale?.identifier,
+                stringValue: string,
+                numberValue: number?.doubleValue,
+                dateValue: date,
+                dataLength: string == nil && number == nil ? data?.count : nil
+            ))
+        }
+        return result
+    }
+
+    struct CaptureFields: Sendable {
+        var date: Date?
+        var dateRaw: String?
+        var offset: Int?
+        var location: GeoLocation?
+        var locationRaw: String?
+        var make: String?
+        var model: String?
+        var software: String?
+    }
+
+    /// Identifier priority: QuickTime metadata (mdta) → QuickTime user data (udta) → common keys.
+    /// The movie header (mvhd) creation time is intentionally ignored: writers stamp it with the
+    /// export time, so it is not capture information.
+    static func captureFields(_ items: [AVMetadataItem]) async -> CaptureFields {
+        func firstString(_ ids: [AVMetadataIdentifier]) async -> String? {
+            for id in ids {
+                for item in AVMetadataItem.metadataItems(from: items, filteredByIdentifier: id) {
+                    if let s = MetadataNormalizer.normalizeString(try? await item.load(.stringValue)) { return s }
+                }
+            }
+            return nil
+        }
+        var fields = CaptureFields()
+        if let raw = await firstString([.quickTimeMetadataCreationDate, .quickTimeUserDataCreationDate, .commonIdentifierCreationDate]) {
+            fields.dateRaw = raw
+            if let parsed = MetadataNormalizer.parseCaptureDate(raw) {
+                fields.date = parsed.date
+                fields.offset = parsed.utcOffsetSeconds
+            }
+        }
+        if let iso = await firstString([.quickTimeMetadataLocationISO6709, .quickTimeUserDataLocationISO6709, .commonIdentifierLocation]) {
+            fields.locationRaw = iso
+            fields.location = MetadataNormalizer.parseISO6709(iso)
+        }
+        fields.make = await firstString([.quickTimeMetadataMake, .quickTimeUserDataMake, .commonIdentifierMake])
+        fields.model = await firstString([.quickTimeMetadataModel, .quickTimeUserDataModel, .commonIdentifierModel])
+        fields.software = await firstString([.quickTimeMetadataSoftware, .quickTimeUserDataSoftware, .commonIdentifierSoftware])
+        return fields
+    }
+}
