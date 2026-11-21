@@ -48,6 +48,18 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/ReelMemento.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ReelMemento"
         BUNDLE_LOADER: "$(TEST_HOST)"
+  ReelMementoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ReelMementoUITests
+    dependencies:
+      - target: ReelMemento
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.reelmemento.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ReelMemento
 schemes:
   ReelMemento:
     build:
@@ -62,3 +74,13 @@ schemes:
         - ReelMementoTests
     archive:
       config: Release
+  # Separate scheme: imports SYNTHETIC fixtures into Photos and runs the full pipeline.
+  FixtureSuite:
+    build:
+      targets:
+        ReelMemento: all
+        ReelMementoUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - ReelMementoUITests

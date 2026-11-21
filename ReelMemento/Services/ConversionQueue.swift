@@ -1,0 +1,256 @@
+import Foundation
+import Observation
+import os
+
+/// Serial job queue (one active transcode at a time to limit memory and heat).
+/// Owns job state and persistence; all media work happens in the injected pipeline.
+@MainActor
+@Observable
+final class ConversionQueue {
+    private(set) var jobs: [ConversionJob] = []
+    private(set) var activeJobID: UUID?
+    private(set) var isWaitingForThermal = false
+
+    @ObservationIgnored private let pipeline: any ConversionPipelineProtocol
+    @ObservationIgnored private let store: any JobStoring
+    @ObservationIgnored private let duplicateCandidates: @Sendable (String, Double) -> Int
+    @ObservationIgnored private let thermalState: @Sendable () -> ProcessInfo.ThermalState
+    @ObservationIgnored private let lifecycle: QueueLifecycle
+    @ObservationIgnored private var runner: Task<Void, Never>?
+    @ObservationIgnored private var current: Task<PipelineOutcome, Error>?
+    @ObservationIgnored private var requeueOnCancel = false
+    @ObservationIgnored private let log = Logger(subsystem: "com.reelmemento.app", category: "queue")
+
+    init(pipeline: any ConversionPipelineProtocol,
+         store: any JobStoring,
+         duplicateCandidates: @escaping @Sendable (String, Double) -> Int = { _, _ in 0 },
+         thermalState: @escaping @Sendable () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState },
+         lifecycle: QueueLifecycle = .none) {
+        self.pipeline = pipeline
+        self.store = store
+        self.duplicateCandidates = duplicateCandidates
+        self.thermalState = thermalState
+        self.lifecycle = lifecycle
+    }
+
+    // MARK: - Public API
+
+    /// Loads persisted jobs and reconciles anything interrupted by a crash or termination.
+    func restore() async {
+        jobs = await store.load()
+        for i in jobs.indices where jobs[i].state.isActive {
+            if jobs[i].outputAssetID != nil {
+                // Photos write finished: resume at Level-2 verification (no re-import).
+                jobs[i].state = .queued
+                jobs[i].stageProgress = 0
+            } else if jobs[i].savingStartedAt != nil {
+                // Interrupted during the Photos write: we cannot know whether the asset exists.
+                let n = duplicateCandidates(jobs[i].sourceAssetID, jobs[i].report?.source.durationSeconds ?? 0)
+                jobs[i].state = .failed
+                jobs[i].error = JobError(ReelMementoError.possibleDuplicateImport(candidates: n))
+                FileManager.default.removeWorkDirectory(for: jobs[i].id)
+            } else {
+                // Nothing irreversible happened: restart from the beginning.
+                resetForRestart(&jobs[i])
+            }
+            jobs[i].updatedAt = Date()
+        }
+        await persist()
+        startIfNeeded()
+    }
+
+    func enqueue(assetIDs: [String], filenames: [String: String] = [:], profile: CompressionProfile) {
+        for id in assetIDs {
+            jobs.append(ConversionJob(sourceAssetID: id, sourceFilename: filenames[id], profile: profile))
+        }
+        Task { await persist() }
+        startIfNeeded()
+    }
+
+    func cancel(_ jobID: UUID) {
+        guard let i = index(jobID), jobs[i].state.isCancellable else { return }
+        if jobID == activeJobID {
+            current?.cancel()               // pipeline throws CancellationError → handled in run()
+        } else {
+            jobs[i].state = .cancelled
+            jobs[i].error = JobError(ReelMementoError.cancelled)
+            jobs[i].updatedAt = Date()
+            Task { await persist() }
+        }
+    }
+
+    /// `true` when retrying needs explicit user confirmation (possible duplicate import).
+    func retryNeedsConfirmation(_ jobID: UUID) -> Bool {
+        guard let i = index(jobID) else { return false }
+        return jobs[i].error?.code == ReelMementoError.possibleDuplicateImport(candidates: 0).code
+    }
+
+    func retry(_ jobID: UUID) {
+        guard let i = index(jobID), jobs[i].state.canRetry else { return }
+        if jobs[i].outputAssetID != nil {
+            jobs[i].state = .queued          // only re-verify the already imported asset
+            jobs[i].error = nil
+        } else {
+            resetForRestart(&jobs[i])
+        }
+        jobs[i].updatedAt = Date()
+        Task { await persist() }
+        startIfNeeded()
+    }
+
+    func remove(_ jobID: UUID) {
+        guard let i = index(jobID), jobs[i].state.isTerminal else { return }
+        jobs.remove(at: i)
+        Task { await persist() }
+    }
+
+    func clearFinished() {
+        jobs.removeAll { $0.state.isTerminal }
+        Task { await persist() }
+    }
+
+    func job(_ id: UUID) -> ConversionJob? { index(id).map { jobs[$0] } }
+
+    var isRunning: Bool { runner != nil }
+
+    /// Called when the system is about to suspend the app (background time expiring).
+    /// A cancellable active job is stopped and put back in the queue instead of failing.
+    func handleBackgroundExpiration() {
+        guard let id = activeJobID, let i = index(id), jobs[i].state.isCancellable else { return }
+        requeueOnCancel = true
+        current?.cancel()
+    }
+
+    // MARK: - Processing
+
+    private func startIfNeeded() {
+        guard runner == nil, jobs.contains(where: { $0.state == .queued }) else { return }
+        lifecycle.processingStarted()
+        runner = Task { [weak self] in
+            await self?.drain()
+        }
+    }
+
+    private func drain() async {
+        while let next = jobs.first(where: { $0.state == .queued }) {
+            await waitForAcceptableThermalState()
+            await run(next.id)
+        }
+        runner = nil
+        lifecycle.processingStopped()
+    }
+
+    private func waitForAcceptableThermalState() async {
+        while thermalState().rawValue >= ProcessInfo.ThermalState.serious.rawValue {
+            isWaitingForThermal = true
+            try? await Task.sleep(for: .seconds(10))
+        }
+        isWaitingForThermal = false
+    }
+
+    private func run(_ jobID: UUID) async {
+        guard let job = job(jobID) else { return }
+        activeJobID = jobID
+        defer { activeJobID = nil; current = nil }
+
+        let pipeline = self.pipeline
+        let emit: @Sendable (ConversionState?, PipelineCheckpoint?) async -> Void = { [weak self] state, checkpoint in
+            await self?.apply(jobID: jobID, state: state, checkpoint: checkpoint)
+        }
+        let progress: @Sendable (Double) -> Void = { [weak self] value in
+            Task { @MainActor in self?.updateProgress(jobID: jobID, value) }
+        }
+        let task = Task.detached(priority: .userInitiated) {
+            try await pipeline.run(job: job, emit: emit, progress: progress)
+        }
+        current = task
+
+        do {
+            let outcome = try await task.value
+            finish(jobID, state: outcome.state, error: outcome.error, report: outcome.report)
+        } catch is CancellationError {
+            if requeueOnCancel {
+                requeueOnCancel = false
+                if let i = index(jobID) { resetForRestart(&jobs[i]) }
+            } else {
+                finish(jobID, state: .cancelled, error: JobError(ReelMementoError.cancelled), report: nil)
+            }
+        } catch let error as ReelMementoError {
+            switch error {
+            case .unsupportedFormat(let reason):
+                finish(jobID, state: .unsupported, error: JobError(error), report: nil, unsupportedReason: reason)
+            case .editedAssetUnsupported:
+                finish(jobID, state: .unsupported, error: JobError(error), report: nil, unsupportedReason: error.userMessage)
+            default:
+                finish(jobID, state: .failed, error: JobError(error), report: nil)
+            }
+        } catch {
+            finish(jobID, state: .failed, error: JobError(error), report: nil)
+        }
+        await persist()
+    }
+
+    private func apply(jobID: UUID, state: ConversionState?, checkpoint: PipelineCheckpoint?) async {
+        guard let i = index(jobID) else { return }
+        if let state {
+            if jobs[i].state.canTransition(to: state) {
+                jobs[i].state = state
+                jobs[i].stageProgress = 0
+            } else {
+                log.error("Ignored illegal transition \(self.jobs[i].state.rawValue, privacy: .public) → \(state.rawValue, privacy: .public)")
+            }
+        }
+        switch checkpoint {
+        case .sourceFilename(let name)?: jobs[i].sourceFilename = name
+        case .report(let r)?: jobs[i].report = r
+        case .transcoded(let e, let d)?: jobs[i].expectation = e; jobs[i].writeDecisions = d
+        case .savingStarted(let date)?: jobs[i].savingStartedAt = date
+        case .outputAsset(let id)?: jobs[i].outputAssetID = id
+        case nil: break
+        }
+        jobs[i].updatedAt = Date()
+        await persist()   // checkpoints must hit disk before the pipeline continues
+    }
+
+    private func updateProgress(jobID: UUID, _ value: Double) {
+        guard let i = index(jobID), !jobs[i].state.isTerminal else { return }
+        jobs[i].stageProgress = value
+    }
+
+    private func finish(_ jobID: UUID, state: ConversionState, error: JobError?, report: MetadataVerificationReport?,
+                        unsupportedReason: String? = nil) {
+        guard let i = index(jobID) else { return }
+        jobs[i].state = state
+        jobs[i].error = error
+        jobs[i].unsupportedReason = unsupportedReason
+        if let report { jobs[i].report = report }
+        jobs[i].stageProgress = state.isTerminal ? 1 : 0
+        jobs[i].updatedAt = Date()
+        // Terminal: working files are no longer needed for recovery (re-verification uses Photos).
+        FileManager.default.removeWorkDirectory(for: jobID)
+    }
+
+    private func resetForRestart(_ job: inout ConversionJob) {
+        FileManager.default.removeWorkDirectory(for: job.id)
+        job.state = .queued
+        job.stageProgress = 0
+        job.error = nil
+        job.unsupportedReason = nil
+        job.report = nil
+        job.savingStartedAt = nil
+        job.expectation = nil
+        job.writeDecisions = nil
+    }
+
+    private func index(_ id: UUID) -> Int? { jobs.firstIndex { $0.id == id } }
+
+    private func persist() async { await store.save(jobs) }
+}
+
+/// Hooks for app-level side effects while the queue is busy (idle timer, background time).
+@MainActor
+struct QueueLifecycle {
+    var processingStarted: () -> Void
+    var processingStopped: () -> Void
+    static let none = QueueLifecycle(processingStarted: {}, processingStopped: {})
+}

@@ -1,0 +1,139 @@
+import AVFoundation
+import Observation
+import SwiftUI
+
+@MainActor
+@Observable
+final class VideoDetailsViewModel {
+    enum FileState {
+        case loading
+        case loaded(MetadataSnapshot)
+        case notLocal          // original lives in iCloud; details never trigger a download
+        case failed(String)
+    }
+
+    private(set) var photos: PhotosProperties?
+    private(set) var resourceInfo: (filename: String, uti: String)?
+    private(set) var file: FileState = .loading
+    private(set) var unsupportedReason: String?
+
+    @ObservationIgnored private let assetID: String
+    @ObservationIgnored private let library: PhotoLibraryService
+
+    init(assetID: String, library: PhotoLibraryService) {
+        self.assetID = assetID
+        self.library = library
+    }
+
+    func load() async {
+        photos = library.photosProperties(for: assetID)
+        resourceInfo = library.originalResourceInfo(for: assetID)
+        if let p = photos {
+            unsupportedReason = FormatInspector.unsupportedReason(mediaSubtypes: .init(rawValue: p.mediaSubtypesRawValue))
+                ?? (p.hasAdjustments ? ReelMementoError.editedAssetUnsupported.userMessage : nil)
+        }
+        guard let avAsset = await library.originalAVAsset(for: assetID) else {
+            file = .notLocal
+            return
+        }
+        do {
+            var snapshot = try await MetadataReader().read(asset: avAsset, sourceAssetIdentifier: assetID, photos: photos)
+            if let urlAsset = avAsset as? AVURLAsset {
+                snapshot.fileSize = FileManager.default.fileSize(at: urlAsset.url)
+            }
+            unsupportedReason = unsupportedReason ?? FormatInspector.unsupportedReason(snapshot: snapshot)
+            file = .loaded(snapshot)
+        } catch {
+            file = .failed(error.localizedDescription)
+        }
+    }
+}
+
+struct VideoDetailsView: View {
+    let asset: VideoAsset
+    @Environment(AppModel.self) private var model
+    @State private var viewModel: VideoDetailsViewModel?
+
+    var body: some View {
+        List {
+            if let reason = viewModel?.unsupportedReason {
+                Section {
+                    Label(reason, systemImage: "nosign").foregroundStyle(.orange)
+                } footer: {
+                    Text("This video will be skipped if you try to compress it.")
+                }
+            }
+            Section("Media Information") {
+                row("Filename", viewModel?.resourceInfo?.filename ?? asset.id)
+                switch viewModel?.file {
+                case .loaded(let s)?:
+                    if let v = s.video {
+                        row("Resolution", "\(v.displayWidth) × \(v.displayHeight)")
+                        row("Codec", v.codec)
+                        row("Frame rate", String(format: "%.2f fps", v.nominalFrameRate))
+                        row("Dynamic range", v.isDolbyVision ? "Dolby Vision" : (v.isHDR ? "HDR" : "SDR"))
+                    }
+                    row("Duration", Formatters.duration(s.durationSeconds))
+                    row("File size", Formatters.bytes(s.fileSize))
+                    row("Audio tracks", "\(s.audioTracks.count)")
+                case .notLocal?:
+                    row("Resolution", "\(asset.pixelWidth) × \(asset.pixelHeight)")
+                    row("Duration", Formatters.duration(asset.duration))
+                    Text("The original is stored in iCloud. Codec and file size appear after it has been downloaded for compression.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                case .failed(let message)?:
+                    Text(message).foregroundStyle(.red)
+                default:
+                    ProgressView()
+                }
+            }
+            Section("Capture Information") {
+                row("Capture date", asset.creationDate?.formatted(date: .long, time: .standard) ?? String(localized: "Not recorded"))
+                if case .loaded(let s)? = viewModel?.file {
+                    if let raw = s.captureDateRaw {
+                        row("Recorded date string", raw)
+                    }
+                    row("Time zone offset", s.captureUTCOffsetSeconds.map(MetadataNormalizer.formatUTCOffset) ?? String(localized: "Not recorded"))
+                    row("Camera make", s.make ?? String(localized: "Not recorded"))
+                    row("Camera model", s.model ?? String(localized: "Not recorded"))
+                    if let software = s.software { row("Software", software) }
+                }
+                // Only real coordinates are shown; no placeholder location is ever displayed.
+                if let loc = viewModel?.photos?.location {
+                    row("GPS location", MetadataValidator.describe(loc))
+                } else {
+                    row("GPS location", String(localized: "Not recorded"))
+                }
+            }
+            if case .loaded(let s)? = viewModel?.file, !s.metadataItems.isEmpty {
+                Section("All Metadata Items") {
+                    ForEach(Array(s.metadataItems.enumerated()), id: \.offset) { _, item in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.identifier ?? "–").font(.caption.monospaced())
+                            Text(MetadataValidator.describe(item)).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            Section {
+                Button {
+                    model.selection.insert(asset.id)
+                    model.selectedTab = .compress
+                } label: {
+                    Label("Compress This Video", systemImage: "arrow.down.right.and.arrow.up.left")
+                }
+            }
+        }
+        .navigationTitle("Details")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            let vm = VideoDetailsViewModel(assetID: asset.id, library: model.library)
+            viewModel = vm
+            await vm.load()
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, _ value: String) -> some View {
+        LabeledContent(title) { Text(value).textSelection(.enabled).multilineTextAlignment(.trailing) }
+    }
+}
