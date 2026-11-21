@@ -18,6 +18,16 @@ struct ActivityView: View {
                 Label("Paused while your iPhone cools down.", systemImage: "thermometer.high")
                     .foregroundStyle(.orange)
             }
+            if ProcessInfo.processInfo.isLowPowerModeEnabled, queue.isRunning {
+                Label("Low Power Mode is on. Compression may be slower; keep ReelMemento open until it finishes.",
+                      systemImage: "battery.25percent")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if queue.isRunning {
+                Label("Keep ReelMemento open while compressing. If iOS suspends the app, the current video restarts safely next time.",
+                      systemImage: "info.circle")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             if queue.jobs.isEmpty {
                 ContentUnavailableView("No Activity", systemImage: "tray",
                                        description: Text("Compressed videos and their verification results appear here."))
