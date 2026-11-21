@@ -64,6 +64,17 @@ struct VideoSaveService: Sendable {
         return "\(base)_\(suffix).MOV"
     }
 
+    /// True for names this app gives its outputs (`…_RM1080p.MOV`). Name-based only: it cannot
+    /// prove where a file came from.
+    static func isOutputFilename(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        return ResolutionPreset.allCases.contains { preset in
+            var profile = CompressionProfile.default
+            profile.resolution = preset
+            return lower.hasSuffix(outputFilename(original: "", profile: profile).lowercased())
+        }
+    }
+
     /// Possible duplicates after an interrupted save: same capture date and close duration,
     /// excluding the source itself. Used to warn the user, never to auto-adopt or delete.
     func duplicateCandidates(sourceAssetID: String, expectedDuration: Double) -> Int {

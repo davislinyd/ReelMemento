@@ -19,6 +19,8 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertEqual(loaded[0].outputAssetID, "NEW")
         XCTAssertEqual(loaded[0].savingStartedAt, Date(timeIntervalSince1970: 1_000))
         XCTAssertEqual(loaded[0].expectation?.displayHeight, 1920)
+        // Reports hold exact GPS values: the queue file stays out of device backups.
+        XCTAssertEqual(try url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
     }
 
     func testProfileWithoutQualityDecodesAsStandard() throws {
@@ -204,11 +206,24 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertEqual(validator.compareDolbyVision(v, v, mode: .regenerate, rpu: nil).0, .changedAsExpected)
     }
 
+    func testOutputFilenamesAreRecognizedForEveryPreset() {
+        for preset in ResolutionPreset.allCases {
+            var profile = CompressionProfile.default
+            profile.resolution = preset
+            XCTAssertTrue(VideoSaveService.isOutputFilename(VideoSaveService.outputFilename(original: "IMG_1234.MOV", profile: profile)))
+        }
+        XCTAssertFalse(VideoSaveService.isOutputFilename("IMG_1234.MOV"))
+        XCTAssertFalse(VideoSaveService.isOutputFilename("FARM.MOV"))
+    }
+
     func testRecoveryNameRulesOnlyMatchTestItems() {
         #if DEBUG
         XCTAssertTrue(FixtureHarness.isFixtureName("RM_4K_Landscape_HEVC_30fps.mov"))
         XCTAssertTrue(FixtureHarness.isOutputName("RM_4K_Landscape_HEVC_30fps_RM1080p.MOV"))
-        XCTAssertTrue(FixtureHarness.isOutputName("IMG_1234_RM720p.MOV"))
+        XCTAssertTrue(FixtureHarness.isOutputName("RM_4K_Landscape_HEVC_30fps_RM540p.MOV"))
+        XCTAssertTrue(FixtureHarness.isOutputName("RM_4K_Landscape_HEVC_30fps_RM1440p.MOV"))
+        // Copies of real videos may be the user's only remaining copy: never matched for deletion.
+        XCTAssertFalse(FixtureHarness.isOutputName("IMG_1234_RM720p.MOV"))
         XCTAssertFalse(FixtureHarness.isFixtureName("IMG_1234.MOV"))
         XCTAssertFalse(FixtureHarness.isOutputName("IMG_1234.MOV"))
         XCTAssertFalse(FixtureHarness.isOutputName("FARM_trip.MOV"))

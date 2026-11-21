@@ -20,8 +20,9 @@ final class FixtureSuiteUITests: XCTestCase {
         if allow.waitForExistence(timeout: 15) { allow.tap() }
         #endif
 
-        let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Suite finished'")).firstMatch
+        let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Suite finished' OR label BEGINSWITH 'Suite refused'")).firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 20 * 60), "fixture suite did not finish")
+        XCTAssertTrue(done.label.hasPrefix("Suite finished"), done.label)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.lifetime = .keepAlways
         add(shot)

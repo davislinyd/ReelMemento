@@ -49,8 +49,8 @@ the NoAudio fixture grows when re-encoded and ends as `outputNotSmaller` (nothin
 
 Synthetic files cannot contain real Dolby Vision metadata. The developer may record a throwaway
 ~10 s clip and add **only that clip** to the app's Limited selection. With
-`TEST_RUNNER_RM_ADOPT_CLIP=1` the harness adopts the newest visible non-fixture video only if it is
-9–11 s long; its location is written as `[redacted]` in reports. `testDolbyVisionProbe` transcodes
+`TEST_RUNNER_RM_ADOPT_CLIP=1` the harness adopts the newest visible non-fixture video only under Limited
+access and only if it is 9–11 s long; its location is written as `[redacted]` in reports. `testDolbyVisionProbe` transcodes
 it in a temporary folder with both Dolby Vision modes and writes `Documents/dv_probe_report.json`
 (no Photos writes).
 
@@ -59,11 +59,11 @@ it in a temporary folder with both Dolby Vision modes and writes `Documents/dv_p
 1. Install a Debug build; copy fixtures with
    `xcrun devicectl device copy to --device <id> --domain-type appDataContainer --domain-identifier com.reelmemento.app --source <file> --destination Documents/Fixtures/<file>`.
 2. On the permission prompt choose **Limit Access** and select **nothing** — iOS then exposes only
-   items the app itself creates.
+   items the app itself creates. On a device the suite refuses to run with any other access level.
 3. Run `xcodebuild -scheme FixtureSuite -destination id=<device> test`.
 4. Copy back `Documents/fixture_suite_report.json` with `devicectl device copy from`.
 5. Clean up via Settings → Developer → Test Fixtures → *Delete test items* (iOS asks for confirmation;
-   only manifest items are deleted).
+   only manifest items are deleted; the test clip only under Limited access).
 
 ## Manual checks
 

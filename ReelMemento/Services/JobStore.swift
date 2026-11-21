@@ -33,5 +33,11 @@ actor JobStore: JobStoring {
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(jobs) else { return }
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUnlessOpen])
+        // Reports hold exact GPS values: keep them out of device backups. Set after every write,
+        // because the atomic write replaces the file and drops the flag.
+        var excluded = URLResourceValues()
+        excluded.isExcludedFromBackup = true
+        var fileURL = url
+        try? fileURL.setResourceValues(excluded)
     }
 }

@@ -1,4 +1,3 @@
-import AVFoundation
 import Foundation
 import Observation
 
@@ -84,8 +83,7 @@ final class VideoSizeIndex {
     }
 
     private nonisolated static func measure(_ asset: VideoAsset, _ library: PhotoLibraryService) async -> (String, VideoSizeInfo) {
-        if let url = (await library.originalAVAsset(for: asset.id) as? AVURLAsset)?.url,
-           let bytes = FileManager.default.fileSize(at: url) {
+        if let bytes = await library.localOriginalFileSize(for: asset.id) {
             return (asset.id, VideoSizeInfo(bytes: bytes, isEstimate: false, modificationDate: asset.modificationDate))
         }
         return (asset.id, VideoSizeInfo(bytes: estimate(asset), isEstimate: true, modificationDate: asset.modificationDate))

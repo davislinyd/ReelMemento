@@ -46,6 +46,11 @@ struct VerificationReportView: View {
                 }
             }
             .task(id: job.updatedAt) { exportURL = writeSanitizedReport(job) }
+            .onDisappear {
+                // The export copy only exists for the share sheet; `.task` writes it again on return.
+                if let exportURL { try? FileManager.default.removeItem(at: exportURL) }
+                exportURL = nil
+            }
         } else {
             ContentUnavailableView("Job Not Found", systemImage: "questionmark")
         }

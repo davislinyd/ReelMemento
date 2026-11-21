@@ -22,7 +22,21 @@ final class ScreenshotUITests: XCTestCase {
             snap(app, "2-Details")
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
+        // Select two videos so the Compress tab and its confirmation show real content.
+        app.buttons["selectButton"].tap()
+        let cells = app.descendants(matching: .any).matching(identifier: "videoCell")
+        for i in 0..<min(2, cells.count) { cells.element(boundBy: i).tap() }
         tabs.element(boundBy: 1).tap(); snap(app, "3-Compress")
+        let start = app.buttons["startCompression"]
+        for _ in 0..<4 where !start.isHittable { app.swipeUp() }
+        if start.isHittable {
+            start.tap()
+            sleep(1)
+            snap(app, "3b-Confirm")
+            app.swipeUp(); app.swipeUp()
+            snap(app, "3c-Confirm-videos")
+            app.buttons["cancelConfirmation"].tap()
+        }
         tabs.element(boundBy: 2).tap(); snap(app, "4-Activity")
         let job = app.descendants(matching: .any).matching(identifier: "finishedJob-completedVerified").firstMatch
         if job.waitForExistence(timeout: 5) {

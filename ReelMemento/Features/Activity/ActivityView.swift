@@ -14,6 +14,14 @@ struct ActivityView: View {
                     .accessibilityIdentifier("fixtureSuiteStatus")
             }
             #endif
+            if queue.heldCount > 0 {
+                Section {
+                    Label("\(queue.heldCount) videos from your last session are waiting. Resume to compress them, or cancel the ones you no longer need.",
+                          systemImage: "pause.circle")
+                    Button("Resume") { queue.resumeHeld() }
+                        .accessibilityIdentifier("resumeHeldJobs")
+                }
+            }
             if queue.isWaitingForThermal {
                 Label("Paused while your iPhone cools down.", systemImage: "thermometer.high")
                     .foregroundStyle(.orange)

@@ -63,7 +63,11 @@ struct ConversionPipeline: ConversionPipelineProtocol {
             duration: props.duration,
             bitrate: VideoTranscoder.targetBitrate(width: 1920, height: 1080, fps: 30, codec: job.profile.codec,
                                                   quality: job.profile.quality, sourceBitrate: 0))
-        try storage.ensureSpace(required: StorageMonitor.requiredBytes(sourceDownload: 0, estimatedOutput: roughOutput))
+        // The original is copied into the work dir first, so it counts too: its real size when it is on
+        // this device, otherwise an upper-bound estimate (PhotoKit has no public file size).
+        let sourceBytes = await library.localOriginalFileSize(for: job.sourceAssetID)
+            ?? StorageMonitor.estimatedSourceBytes(duration: props.duration, longEdge: max(props.pixelWidth, props.pixelHeight))
+        try storage.ensureSpace(required: StorageMonitor.requiredBytes(sourceDownload: sourceBytes, estimatedOutput: roughOutput))
         let exported = try await loader.exportOriginal(assetID: job.sourceAssetID, to: workDir, progress: progress)
         await emit(nil, .sourceFilename(exported.originalFilename))
         try Task.checkCancellation()
@@ -133,10 +137,11 @@ struct ConversionPipeline: ConversionPipelineProtocol {
             return PipelineOutcome(state: .failed, report: report,
                                    error: JobError(ReelMementoError.outputNotSmaller(original: original, output: compressed)))
         }
-        try Task.checkCancellation()
-
         // 6. Save to Photos (irreversible; not cancellable from here on).
         await emit(.savingToPhotos, nil)
+        // Checked only now: once the queue shows `savingToPhotos` it refuses cancel requests, so one that
+        // arrived before is caught here instead of being ignored by the Photos write.
+        try Task.checkCancellation()
         await emit(nil, .savingStarted(Date()))
         let filename = VideoSaveService.outputFilename(original: exported.originalFilename, profile: job.profile)
         let newID = try await saver.save(fileURL: outputURL, filename: filename,

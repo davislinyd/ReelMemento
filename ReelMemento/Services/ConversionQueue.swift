@@ -10,6 +10,9 @@ final class ConversionQueue {
     private(set) var jobs: [ConversionJob] = []
     private(set) var activeJobID: UUID?
     private(set) var isWaitingForThermal = false
+    /// Restored jobs that would write a new copy to Photos wait for an explicit Resume. Not persisted:
+    /// every launch asks again.
+    private var heldJobIDs: Set<UUID> = []
 
     @ObservationIgnored private let pipeline: any ConversionPipelineProtocol
     @ObservationIgnored private let store: any JobStoring
@@ -55,13 +58,29 @@ final class ConversionQueue {
             }
             jobs[i].updatedAt = Date()
         }
+        // Re-verifying an already saved copy only reads Photos, so it may continue on its own.
+        heldJobIDs = Set(jobs.filter { $0.state == .queued && $0.outputAssetID == nil }.map(\.id))
         await persist()
         startIfNeeded()
     }
 
+    /// Restored jobs still waiting for the user.
+    var heldCount: Int { jobs.filter { $0.state == .queued && heldJobIDs.contains($0.id) }.count }
+
+    func resumeHeld() {
+        heldJobIDs.removeAll()
+        startIfNeeded()
+    }
+
+    /// A video already waiting or in progress with the same settings is not added again: it would only
+    /// add a second identical copy to Photos. Asking again releases such a job if it was held.
     func enqueue(assetIDs: [String], filenames: [String: String] = [:], profile: CompressionProfile) {
         for id in assetIDs {
-            jobs.append(ConversionJob(sourceAssetID: id, sourceFilename: filenames[id], profile: profile))
+            if let pending = pendingJob(assetID: id, profile: profile) {
+                heldJobIDs.remove(pending.id)
+            } else {
+                jobs.append(ConversionJob(sourceAssetID: id, sourceFilename: filenames[id], profile: profile))
+            }
         }
         Task { await persist() }
         startIfNeeded()
@@ -87,6 +106,7 @@ final class ConversionQueue {
 
     func retry(_ jobID: UUID) {
         guard let i = index(jobID), jobs[i].state.canRetry else { return }
+        heldJobIDs.remove(jobID)             // retrying is an explicit request
         if jobs[i].outputAssetID != nil {
             jobs[i].state = .queued          // only re-verify the already imported asset
             jobs[i].error = nil
@@ -111,6 +131,19 @@ final class ConversionQueue {
 
     func job(_ id: UUID) -> ConversionJob? { index(id).map { jobs[$0] } }
 
+    func hasPendingJob(assetID: String, profile: CompressionProfile) -> Bool {
+        pendingJob(assetID: assetID, profile: profile) != nil
+    }
+
+    private func pendingJob(assetID: String, profile: CompressionProfile) -> ConversionJob? {
+        jobs.first { $0.sourceAssetID == assetID && $0.profile == profile && !$0.state.isTerminal }
+    }
+
+    /// The video already has a compressed copy made by this app (as far as the job history knows).
+    func hasCompletedJob(assetID: String) -> Bool {
+        jobs.contains { $0.sourceAssetID == assetID && ($0.state == .completedVerified || $0.state == .completedWithWarnings) }
+    }
+
     var isRunning: Bool { runner != nil }
 
     /// Called when the system is about to suspend the app (background time expiring).
@@ -124,15 +157,19 @@ final class ConversionQueue {
     // MARK: - Processing
 
     private func startIfNeeded() {
-        guard runner == nil, jobs.contains(where: { $0.state == .queued }) else { return }
+        guard runner == nil, nextRunnable() != nil else { return }
         lifecycle.processingStarted()
         runner = Task { [weak self] in
             await self?.drain()
         }
     }
 
+    private func nextRunnable() -> ConversionJob? {
+        jobs.first { $0.state == .queued && !heldJobIDs.contains($0.id) }
+    }
+
     private func drain() async {
-        while let next = jobs.first(where: { $0.state == .queued }) {
+        while let next = nextRunnable() {
             await waitForAcceptableThermalState()
             await run(next.id)
         }
@@ -151,7 +188,9 @@ final class ConversionQueue {
     private func run(_ jobID: UUID) async {
         guard let job = job(jobID) else { return }
         activeJobID = jobID
-        defer { activeJobID = nil; current = nil }
+        // The requeue request belongs to this run only, however it ended (completed, wrapped error…);
+        // a leftover flag would turn a later user cancel into a restart.
+        defer { activeJobID = nil; current = nil; requeueOnCancel = false }
 
         let pipeline = self.pipeline
         let emit: @Sendable (ConversionState?, PipelineCheckpoint?) async -> Void = { [weak self] state, checkpoint in
@@ -170,7 +209,6 @@ final class ConversionQueue {
             finish(jobID, state: outcome.state, error: outcome.error, report: outcome.report)
         } catch is CancellationError {
             if requeueOnCancel {
-                requeueOnCancel = false
                 if let i = index(jobID) { resetForRestart(&jobs[i]) }
             } else {
                 finish(jobID, state: .cancelled, error: JobError(ReelMementoError.cancelled), report: nil)

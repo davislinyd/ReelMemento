@@ -106,6 +106,12 @@ struct PhotoLibraryService: Sendable {
         }
     }
 
+    /// Size of the original file when it is stored on this device; nil when it is only in iCloud.
+    func localOriginalFileSize(for identifier: String) async -> Int64? {
+        guard let url = (await originalAVAsset(for: identifier) as? AVURLAsset)?.url else { return nil }
+        return FileManager.default.fileSize(at: url)
+    }
+
     /// Player item for the original. Network access is allowed, so call this only after the user
     /// explicitly chose to stream an original that is stored in iCloud.
     func streamingPlayerItem(for identifier: String) async -> AVPlayerItem? {

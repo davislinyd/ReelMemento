@@ -137,6 +137,40 @@
         }
       }
     },
+    "%lld videos are ReelMemento copies; compressing them again lowers quality further.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld videos are ReelMemento copies; compressing them again lowers quality further."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 部影片本身就是 ReelMemento 產生的副本，再次壓縮會讓畫質進一步下降。"
+          }
+        }
+      }
+    },
+    "%lld videos are already waiting with these settings and won't be added twice.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld videos are already waiting with these settings and won't be added twice."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 部影片已用相同設定在排隊中，不會重複加入。"
+          }
+        }
+      }
+    },
     "%lld videos are stored in iCloud; their quality can only be checked after download.": {
       "extractionState": "manual",
       "localizations": {
@@ -154,6 +188,23 @@
         }
       }
     },
+    "%lld videos from your last session are waiting. Resume to compress them, or cancel the ones you no longer need.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld videos from your last session are waiting. Resume to compress them, or cancel the ones you no longer need."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次有 %lld 部影片尚未處理。點「繼續」開始壓縮，或取消不再需要的項目。"
+          }
+        }
+      }
+    },
     "%lld videos may lose noticeable quality.": {
       "extractionState": "manual",
       "localizations": {
@@ -167,6 +218,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "有 %lld 部影片的畫質可能明顯下降。"
+          }
+        }
+      }
+    },
+    "%lld videos were already compressed; this adds another copy.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld videos were already compressed; this adds another copy."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 部影片已經壓縮過，這次會再新增一份副本。"
           }
         }
       }
@@ -596,6 +664,23 @@
         }
       }
     },
+    "Already compressed before.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already compressed before."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之前已壓縮過。"
+          }
+        }
+      }
+    },
     "Already highly compressed (%@ Mb/s; target %@ Mb/s). Compressing again saves little space and can visibly reduce quality.": {
       "extractionState": "manual",
       "localizations": {
@@ -609,6 +694,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "原始檔已高度壓縮（%1$@ Mb/s；目標 %2$@ Mb/s）。再次壓縮能省下的空間很少，畫質卻可能明顯變差。"
+          }
+        }
+      }
+    },
+    "Already waiting with these settings; won't be added twice.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already waiting with these settings; won't be added twice."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用相同設定在排隊中，不會重複加入。"
           }
         }
       }
@@ -2789,19 +2891,19 @@
         }
       }
     },
-    "Only with Limited Photos access. Matches RM_ test videos, ReelMemento outputs and one 9–11 s test clip; everything else is kept.": {
+    "Only with Limited Photos access. Matches RM_ test videos and the copies made from them; everything else, including the test clip, is kept.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only with Limited Photos access. Matches RM_ test videos, ReelMemento outputs and one 9–11 s test clip; everything else is kept."
+            "value": "Only with Limited Photos access. Matches RM_ test videos and the copies made from them; everything else, including the test clip, is kept."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "僅限「照片」設為限制存取時使用。只會比對 RM_ 測試影片、ReelMemento 產生的副本，以及一部 9–11 秒的測試影片；其他項目一律保留。"
+            "value": "僅限「照片」設為限制存取時使用。只會比對 RM_ 測試影片及由它們產生的副本；其他項目（包括測試影片）一律保留。"
           }
         }
       }
@@ -3448,6 +3550,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "結果"
+          }
+        }
+      }
+    },
+    "Resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續"
           }
         }
       }
@@ -4251,6 +4370,23 @@
         }
       }
     },
+    "This is a ReelMemento copy.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is a ReelMemento copy."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這是 ReelMemento 產生的副本。"
+          }
+        }
+      }
+    },
     "This video format isn't supported yet: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -4672,6 +4808,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "影片，%1$@，%2$@，%3$@，%4$@"
+          }
+        }
+      }
+    },
+    "Videos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片"
           }
         }
       }

@@ -104,6 +104,7 @@ struct LibraryView: View {
                 Button(isSelecting ? "Done" : "Select") {
                     isSelecting.toggle()
                 }
+                .accessibilityIdentifier("selectButton")
             }
             if !model.selection.isEmpty {
                 ToolbarItem(placement: .bottomBar) {

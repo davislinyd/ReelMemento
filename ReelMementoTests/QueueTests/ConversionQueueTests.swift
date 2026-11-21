@@ -13,6 +13,9 @@ actor MemoryStore: JobStoring {
 struct FakePipeline: ConversionPipelineProtocol {
     enum Mode: Sendable { case success, unsupported, fail, hangUntilCancelled, verifyOnly }
     var mode: Mode
+    /// Assets whose cancellation surfaces as another error (like MetadataReader failures, which the
+    /// real pipeline reports as `corruptSource`).
+    var wrapsCancellation: Set<String> = []
 
     func run(job: ConversionJob,
              emit: @escaping @Sendable (ConversionState?, PipelineCheckpoint?) async -> Void,
@@ -37,7 +40,12 @@ struct FakePipeline: ConversionPipelineProtocol {
         case .hangUntilCancelled:
             await emit(.readingMetadata, nil)
             await emit(.transcoding, nil)
-            while true { try await Task.sleep(for: .milliseconds(20)) }
+            do {
+                while true { try await Task.sleep(for: .milliseconds(20)) }
+            } catch {
+                if wrapsCancellation.contains(job.sourceAssetID) { throw ReelMementoError.corruptSource("cancelled") }
+                throw error
+            }
         default: break
         }
         for s in [ConversionState.readingMetadata, .transcoding, .writingMetadata, .verifyingFile, .savingToPhotos] {
@@ -116,13 +124,76 @@ final class ConversionQueueTests: XCTestCase {
         await waitUntil(queue) { queue.jobs[0].state == .cancelled }
     }
 
+    func testSameVideoAndSettingsIsNotQueuedTwice() async {
+        let queue = ConversionQueue(pipeline: FakePipeline(mode: .hangUntilCancelled), store: MemoryStore())
+        queue.enqueue(assetIDs: ["A"], profile: .default)
+        queue.enqueue(assetIDs: ["A", "B"], profile: .default)
+        XCTAssertEqual(queue.jobs.map(\.sourceAssetID), ["A", "B"], "a pending duplicate would only add a second copy")
+        XCTAssertTrue(queue.hasPendingJob(assetID: "A", profile: .default))
+        var other = CompressionProfile.default
+        other.resolution = .p720
+        XCTAssertFalse(queue.hasPendingJob(assetID: "A", profile: other))
+        queue.enqueue(assetIDs: ["A"], profile: other)
+        XCTAssertEqual(queue.jobs.count, 3, "different settings are a different request")
+        for job in queue.jobs { queue.cancel(job.id) }
+        await waitUntil(queue) { queue.jobs.allSatisfy { $0.state.isTerminal } }
+        // Once finished, the same request may be queued again (e.g. after deleting the copy).
+        queue.enqueue(assetIDs: ["A"], profile: .default)
+        XCTAssertEqual(queue.jobs.count, 4)
+        queue.cancel(queue.jobs[3].id)
+        await waitUntil(queue) { queue.jobs[3].state.isTerminal }
+    }
+
+    func testBackgroundExpirationDoesNotTurnALaterCancelIntoARestart() async {
+        let queue = ConversionQueue(pipeline: FakePipeline(mode: .hangUntilCancelled, wrapsCancellation: ["A"]),
+                                    store: MemoryStore())
+        queue.enqueue(assetIDs: ["A", "B"], profile: .default)
+        await waitUntil(queue) { queue.jobs[0].state == .transcoding }
+        queue.handleBackgroundExpiration()
+        await waitUntil(queue) { queue.jobs[0].state == .failed }
+        await waitUntil(queue) { queue.jobs[1].state == .transcoding }
+        queue.cancel(queue.jobs[1].id)
+        await waitUntil(queue) { queue.jobs[1].state.isTerminal }
+        XCTAssertEqual(queue.jobs[1].state, .cancelled, "a user cancel must never restart the job")
+    }
+
     func testRecoveryRestartsJobInterruptedBeforeSave() async {
         var job = ConversionJob(sourceAssetID: "A", sourceFilename: nil, profile: .default)
         job.state = .transcoding
         let queue = ConversionQueue(pipeline: FakePipeline(mode: .success), store: MemoryStore([job]))
         await queue.restore()
+        // Restarting writes a new copy to Photos: it waits until the user resumes it.
+        await waitUntil(queue, timeout: 0.3) { queue.jobs.first?.state.isTerminal == true }
+        XCTAssertEqual(queue.jobs[0].state, .queued)
+        XCTAssertFalse(queue.isRunning)
+        XCTAssertEqual(queue.heldCount, 1)
+        queue.resumeHeld()
         await waitUntil(queue) { queue.jobs.first?.state.isTerminal == true }
         XCTAssertEqual(queue.jobs[0].state, .completedVerified)
+        XCTAssertEqual(queue.heldCount, 0)
+    }
+
+    func testRequestingAWaitingJobAgainReleasesIt() async {
+        let old = ConversionJob(sourceAssetID: "A", sourceFilename: nil, profile: .default)
+        let queue = ConversionQueue(pipeline: FakePipeline(mode: .success), store: MemoryStore([old]))
+        await queue.restore()
+        queue.enqueue(assetIDs: ["A"], profile: .default)
+        await waitUntil(queue) { queue.jobs[0].state.isTerminal }
+        XCTAssertEqual(queue.jobs.count, 1, "no second copy")
+        XCTAssertEqual(queue.jobs[0].state, .completedVerified)
+    }
+
+    func testNewJobsRunWhileRestoredJobsWait() async {
+        let old = ConversionJob(sourceAssetID: "A", sourceFilename: nil, profile: .default)
+        let queue = ConversionQueue(pipeline: FakePipeline(mode: .success), store: MemoryStore([old]))
+        await queue.restore()
+        queue.enqueue(assetIDs: ["B"], profile: .default)
+        await waitUntil(queue) { queue.jobs[1].state.isTerminal }
+        XCTAssertEqual(queue.jobs[1].state, .completedVerified)
+        XCTAssertEqual(queue.jobs[0].state, .queued, "the restored job still waits for Resume")
+        queue.cancel(queue.jobs[0].id)
+        XCTAssertEqual(queue.jobs[0].state, .cancelled)
+        XCTAssertEqual(queue.heldCount, 0)
     }
 
     func testRecoveryAfterSaveOnlyReverifies() async {

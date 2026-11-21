@@ -135,9 +135,14 @@ final class FixtureHarness {
 
     /// Adopts the developer's throwaway HDR test clip: the NEWEST video visible to the app that is
     /// not a fixture or an output, and only if it is about 10 seconds long. Anything else is refused.
-    /// Under Limited access the developer adds exactly that clip to the selection.
+    /// Only under Limited access, where the developer adds exactly that clip to the selection: with Full
+    /// Access the newest ~10 s video could be any real recording.
     func adoptTestClip(model: AppModel) {
         guard !manifest.assets.contains(where: { $0.isUserClip == true }) else { return }
+        guard model.library.authorizationStatus() == .limited else {
+            status = "Test clip needs Limited Photos access (only the clip selected). Nothing was adopted."
+            return
+        }
         let known = Set(manifest.assets.map(\.localIdentifier) + manifest.outputs)
         guard let newest = model.library.fetchVideos(newestFirst: true).first(where: { !known.contains($0.id) }) else {
             status = "No test clip visible. Add the 10 s clip to the app's photo selection."
@@ -165,6 +170,17 @@ final class FixtureHarness {
         isRunning = true
         defer { isRunning = false }
         let started = Date()
+        #if !targetEnvironment(simulator)
+        // Project rule: on a device the suite only runs with Limited access and nothing selected, so iOS
+        // exposes nothing but the items this app creates.
+        let auth = await model.library.requestAuthorization()
+        guard auth == .limited else {
+            model.selectedTab = .activity
+            status = "Suite refused: on a device choose Limit Access with nothing selected (status \(auth.rawValue))."
+            writeReport(started: started, jobs: [], note: status)
+            return
+        }
+        #endif
         await importFixtures(model: model)
         guard !manifest.assets.isEmpty else { writeReport(started: started, jobs: [], note: status); return }
 
@@ -446,17 +462,21 @@ final class FixtureHarness {
 
     // MARK: Cleanup
 
-    /// Deletes ONLY manifest fixtures and the outputs created from them. iOS shows its own
-    /// confirmation dialog; nothing else in the library is touched.
-    func deleteTestAssets() async {
-        let ids = manifest.assets.map(\.localIdentifier) + manifest.outputs
+    /// Deletes ONLY manifest fixtures and the outputs created from them. The developer's test clip is
+    /// deleted only under Limited access (iOS then exposes nothing else), so a clip adopted by mistake
+    /// under Full Access in an older build is kept. iOS shows its own confirmation dialog; nothing
+    /// else in the library is touched.
+    func deleteTestAssets(model: AppModel) async {
+        let includeClip = model.library.authorizationStatus() == .limited
+        let kept = manifest.assets.filter { $0.isUserClip == true && !includeClip }
+        let ids = manifest.assets.filter { $0.isUserClip != true || includeClip }.map(\.localIdentifier) + manifest.outputs
         let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
         guard assets.count > 0 else { status = "Nothing to delete."; return }
         do {
             try await Self.delete(assets)
-            manifest = Manifest()
+            manifest = Manifest(assets: kept)
             saveManifest()
-            status = "Deleted \(assets.count) test item(s)."
+            status = "Deleted \(assets.count) test item(s)." + (kept.isEmpty ? "" : " Test clip kept (needs Limited access).")
         } catch {
             status = "Delete cancelled or failed: \(error.localizedDescription)"
         }
@@ -467,16 +487,16 @@ final class FixtureHarness {
     struct RecoveredItems {
         var fixtures: [String] = []
         var outputs: [String] = []
-        var clip: String?
         var kept = 0
-        var all: [String] { fixtures + outputs + (clip.map { [$0] } ?? []) }
+        var all: [String] { fixtures + outputs }
     }
     private(set) var recovered: RecoveredItems?
 
     /// Finds test items by name without the manifest. Only runs under Limited access, where iOS
     /// exposes nothing but the developer's selected test clip and items this app created.
-    /// Matches: synthetic fixtures (`RM_*.mov`), this app's outputs (`*_RM*.MOV`) and exactly one
-    /// 9–11 s clip. Everything else is reported as kept and never deleted.
+    /// Matches only synthetic fixtures (`RM_*.mov`) and the copies made from them (`RM_*_RM1080p.MOV`).
+    /// The test clip and copies of any other video are kept: by name alone they cannot be told apart
+    /// from real recordings, and a copy may be the user's only remaining version.
     func findTestItemsWithoutManifest(model: AppModel) {
         recovered = nil
         guard model.library.authorizationStatus() == .limited else {
@@ -484,23 +504,19 @@ final class FixtureHarness {
             return
         }
         var found = RecoveredItems()
-        var clipCandidates: [String] = []
         for video in model.library.fetchVideos() {
             let name = model.library.originalResourceInfo(for: video.id)?.filename ?? ""
             if Self.isOutputName(name) {
                 found.outputs.append(video.id)
             } else if Self.isFixtureName(name) {
                 found.fixtures.append(video.id)
-            } else if (9.0...11.0).contains(video.duration) {
-                clipCandidates.append(video.id)
             } else {
                 found.kept += 1
             }
         }
-        if clipCandidates.count == 1 { found.clip = clipCandidates[0] } else { found.kept += clipCandidates.count }
         recovered = found
-        status = "Found \(found.fixtures.count) fixture(s), \(found.outputs.count) output(s), \(found.clip == nil ? 0 : 1) test clip. "
-            + "\(found.kept) other item(s) will be kept."
+        status = "Found \(found.fixtures.count) fixture(s) and \(found.outputs.count) fixture output(s). "
+            + "\(found.kept) other item(s) will be kept; delete the test clip and its copies in Photos."
     }
 
     func deleteRecovered() async {
@@ -508,7 +524,7 @@ final class FixtureHarness {
         let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
         do {
             try await Self.delete(assets)
-            manifest = Manifest()
+            manifest = Manifest(assets: manifest.assets.filter { $0.isUserClip == true })   // the clip was kept
             saveManifest()
             recovered = nil
             status = "Deleted \(assets.count) test item(s)."
@@ -521,9 +537,9 @@ final class FixtureHarness {
         name.hasPrefix("RM_") && name.lowercased().hasSuffix(".mov")
     }
 
+    /// Copies made from a synthetic fixture only.
     nonisolated static func isOutputName(_ name: String) -> Bool {
-        let lower = name.lowercased()
-        return ["_rm.mov", "_rm1080p.mov", "_rm720p.mov"].contains { lower.hasSuffix($0) }
+        isFixtureName(name) && VideoSaveService.isOutputFilename(name)
     }
 
     private nonisolated static func delete(_ assets: PHFetchResult<PHAsset>) async throws {
@@ -558,7 +574,7 @@ struct FixtureToolsView: View {
                 Button("Import fixtures from Documents/Fixtures") { Task { await harness.importFixtures(model: model) } }
                 Button("Run fixture suite") { Task { await harness.runSuite(model: model) } }
                     .disabled(!model.fixtureGuard.enabled || harness.isRunning)
-                Button("Delete test items from Photos", role: .destructive) { Task { await harness.deleteTestAssets() } }
+                Button("Delete test items from Photos", role: .destructive) { Task { await harness.deleteTestAssets(model: model) } }
             }
             Section {
                 Button("Find test items without the manifest") { harness.findTestItemsWithoutManifest(model: model) }
@@ -567,7 +583,7 @@ struct FixtureToolsView: View {
                     Button("Delete \(found.all.count) found items", role: .destructive) { Task { await harness.deleteRecovered() } }
                 }
             } footer: {
-                Text("Only with Limited Photos access. Matches RM_ test videos, ReelMemento outputs and one 9–11 s test clip; everything else is kept.")
+                Text("Only with Limited Photos access. Matches RM_ test videos and the copies made from them; everything else, including the test clip, is kept.")
             }
             if !harness.status.isEmpty {
                 Section("Status") {
