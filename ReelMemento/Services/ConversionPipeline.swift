@@ -48,8 +48,11 @@ struct ConversionPipeline: ConversionPipelineProtocol {
         // Recovery: the Photos write already completed before an interruption → only re-verify.
         if let outputID = job.outputAssetID, let report = job.report, let expectation = job.expectation {
             await emit(.verifyingPhotosAsset, nil)
+            // Without network: an original offloaded to iCloud again only skips the source comparisons.
+            let sourceURL = try? await loader.openOriginal(assetID: job.sourceAssetID, allowNetwork: false) { _ in }.fileURL
             return await verifyPhotosAsset(job: job, outputID: outputID, report: report, expectation: expectation,
-                                           decisions: job.writeDecisions ?? [], policy: policy, workDir: workDir)
+                                           decisions: job.writeDecisions ?? [], policy: policy, workDir: workDir,
+                                           sourceURL: sourceURL)
         }
 
         // 1. Fetch original
@@ -63,12 +66,13 @@ struct ConversionPipeline: ConversionPipelineProtocol {
             duration: props.duration,
             bitrate: VideoTranscoder.targetBitrate(width: 1920, height: 1080, fps: 30, codec: job.profile.codec,
                                                   quality: job.profile.quality, sourceBitrate: 0))
-        // The original is copied into the work dir first, so it counts too: its real size when it is on
-        // this device, otherwise an upper-bound estimate (PhotoKit has no public file size).
-        let sourceBytes = await library.localOriginalFileSize(for: job.sourceAssetID)
-            ?? StorageMonitor.estimatedSourceBytes(duration: props.duration, longEdge: max(props.pixelWidth, props.pixelHeight))
+        // The original is read in place; only an iCloud-only one takes space, as an upper-bound estimate
+        // (PhotoKit has no public file size).
+        let sourceBytes = StorageMonitor.sourceDownloadBytes(
+            localSize: await library.localOriginalFileSize(for: job.sourceAssetID),
+            estimate: StorageMonitor.estimatedSourceBytes(duration: props.duration, longEdge: max(props.pixelWidth, props.pixelHeight)))
         try storage.ensureSpace(required: StorageMonitor.requiredBytes(sourceDownload: sourceBytes, estimatedOutput: roughOutput))
-        let exported = try await loader.exportOriginal(assetID: job.sourceAssetID, to: workDir, progress: progress)
+        let exported = try await loader.openOriginal(assetID: job.sourceAssetID, progress: progress)
         await emit(nil, .sourceFilename(exported.originalFilename))
         try Task.checkCancellation()
 
@@ -151,14 +155,15 @@ struct ConversionPipeline: ConversionPipelineProtocol {
         // 7–8. Level-2 verification.
         await emit(.verifyingPhotosAsset, nil)
         return await verifyPhotosAsset(job: job, outputID: newID, report: report, expectation: result.expectation,
-                                       decisions: result.writeDecisions, policy: policy, workDir: workDir)
+                                       decisions: result.writeDecisions, policy: policy, workDir: workDir,
+                                       sourceURL: exported.fileURL)
     }
 
     /// Re-fetches the new asset and compares it with the original asset, then re-reads the file
     /// Photos actually stored and compares it with the original file.
     private func verifyPhotosAsset(job: ConversionJob, outputID: String, report: MetadataVerificationReport,
                                    expectation: MetadataValidator.Expectation, decisions: [MetadataWriteDecision],
-                                   policy: MetadataPreservationPolicy, workDir: URL) async -> PipelineOutcome {
+                                   policy: MetadataPreservationPolicy, workDir: URL, sourceURL: URL?) async -> PipelineOutcome {
         var report = report
         let validator = MetadataValidator(policy: policy)
         var rows = report.results.filter { $0.level == .file }
@@ -174,14 +179,12 @@ struct ConversionPipeline: ConversionPipelineProtocol {
         do {
             let importedURL = try await loader.exportImportedResource(assetID: outputID, to: workDir)
             let imported = try await reader.read(fileURL: importedURL)
-            let sourceURL = (try? FileManager.default.contentsOfDirectory(at: workDir, includingPropertiesForKeys: nil))?
-                .first(where: { $0.deletingPathExtension().lastPathComponent == "source" })
             var rpu: DolbyVisionRPU.Comparison?
             if let sourceURL { rpu = try? await Self.compareRPU(source: sourceURL, sourceInfo: report.source, output: importedURL) }
             rows += validator.compareFiles(source: report.source, output: imported, expectation: expectation,
                                            decisions: decisions, level: .importedFile, rpu: rpu)
             rows.append(await playback.verify(fileURL: importedURL, expectation: expectation, level: .importedFile, policy: policy))
-            // The original stays in the work dir until the job finishes (absent only in odd recovery cases).
+            // Absent only when recovering after the original was offloaded to iCloud again.
             if let sourceURL {
                 rows.append(await luminance.compare(source: sourceURL, output: importedURL, level: .importedFile, policy: policy))
             }

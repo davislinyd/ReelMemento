@@ -50,6 +50,12 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertEqual(required, out * 2 + StorageMonitor.safetyMargin)
     }
 
+    func testOnlyICloudOriginalNeedsSourceSpace() {
+        // Read in place: a local original needs no extra space, an iCloud-only one is downloaded once.
+        XCTAssertEqual(StorageMonitor.sourceDownloadBytes(localSize: nil, estimate: 1_000), 1_000)
+        XCTAssertEqual(StorageMonitor.sourceDownloadBytes(localSize: 700, estimate: 1_000), 0)
+    }
+
     func testInsufficientStorageIsActionableError() {
         let error = ReelMementoError.insufficientStorage(required: 2_000_000_000, available: 100_000_000)
         XCTAssertTrue(error.userMessage.contains("Free up space") || error.userMessage.contains("釋放空間"))

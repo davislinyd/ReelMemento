@@ -25,6 +25,12 @@ struct StorageMonitor: Sendable {
         return Int64(duration * mbps * 1_000_000 / 8)
     }
 
+    /// Space the source takes before transcoding. The original is read in place from the Photos
+    /// library, so only an iCloud-only original needs room (PhotoKit downloads it into the library).
+    static func sourceDownloadBytes(localSize: Int64?, estimate: Int64) -> Int64 {
+        localSize == nil ? estimate : 0
+    }
+
     static func estimatedOutputBytes(duration: TimeInterval, bitrate: Int) -> Int64 {
         // +20 % for audio, container overhead and encoder variance.
         Int64(duration * Double(bitrate) / 8 * 1.2) + 2 * 1024 * 1024

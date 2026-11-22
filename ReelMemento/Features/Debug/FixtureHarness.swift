@@ -394,7 +394,7 @@ final class FixtureHarness {
         defer { try? FileManager.default.removeItem(at: dir) }
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let exported = try await AssetResourceLoader().exportOriginal(assetID: assetID, to: dir) { _ in }
+            let exported = try await AssetResourceLoader().openOriginal(assetID: assetID) { _ in }
             let source = try await MetadataReader().read(fileURL: exported.fileURL)
             report.sourceDynamicRange = source.video?.dynamicRangeDescription
             report.sourceCodec = source.video?.codec

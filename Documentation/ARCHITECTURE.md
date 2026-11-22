@@ -22,7 +22,7 @@ persistence and recovery.
 | State | Work | Failure leaves |
 | --- | --- | --- |
 | queued | — | — |
-| fetchingOriginal | `PHAssetResourceManager.requestData` of the **original** resource into a private work dir (iCloud download allowed, cancellable) | nothing in Photos |
+| fetchingOriginal | `PHImageManager.requestAVAsset` (`.original`) opens the Photos library's **original** file in place — no copy (iCloud download allowed, cancellable); it is then compared byte for byte with the `.video` resource streamed by `PHAssetResourceManager.requestData` | nothing in Photos |
 | readingMetadata | `MetadataReader` snapshot; `FormatInspector` rejects HDR/DV/ProRes/slo-mo/Cinematic/spatial/edited → `unsupported` | nothing |
 | (storage check) | `StorageMonitor.ensureSpace` — output estimate × 2 (work file + Photos copy) + margin | nothing |
 | transcoding | AVAssetReader (420v) → VTPixelTransferSession scale → AVAssetWriter `.mov`; audio passthrough (AAC fallback) | temp file deleted |
