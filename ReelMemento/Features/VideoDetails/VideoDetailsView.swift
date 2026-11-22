@@ -144,7 +144,9 @@ struct VideoDetailsView: View {
             Section {
                 if let record {
                     row("Original filename", record.sourceFilename ?? String(localized: "Not recorded"))
-                    row("Compressed on", record.completedAt.formatted(date: .long, time: .shortened))
+                    if let date = record.completedAt {
+                        row("Compressed on", date.formatted(date: .long, time: .shortened))
+                    }
                 }
                 row("Original video", Self.describe(original))
                 if original == .present, let record {
@@ -153,14 +155,19 @@ struct VideoDetailsView: View {
             } header: {
                 Text("Compressed Copy")
             } footer: {
-                switch original {
-                case .present: EmptyView()
-                case .deleted: Text("Deleted videos stay in the Recently Deleted album in Photos for up to 30 days.")
-                case .unknown:
-                    if record == nil {
-                        Text("This video is named like a ReelMemento copy, but there is no record of which video it was made from.")
-                    } else {
-                        Text("With access to selected videos only, ReelMemento can't tell whether the original was deleted or isn't selected.")
+                VStack(alignment: .leading, spacing: 4) {
+                    if record?.inferred == true {
+                        Text("Linked to its original by filename and capture date.")
+                    }
+                    switch original {
+                    case .present: EmptyView()
+                    case .deleted: Text("Deleted videos stay in the Recently Deleted album in Photos for up to 30 days.")
+                    case .unknown:
+                        if record == nil {
+                            Text("This video is named like a ReelMemento copy, but no video with the same name and capture date was found.")
+                        } else {
+                            Text("With access to selected videos only, ReelMemento can't tell whether the original was deleted or isn't selected.")
+                        }
                     }
                 }
             }
@@ -168,8 +175,11 @@ struct VideoDetailsView: View {
             Section("Compressed Copies") {
                 ForEach(model.copyIndex.copies(of: asset.id), id: \.outputAssetID) { record in
                     Button { model.showInLibrary(record.outputAssetID) } label: {
-                        LabeledContent("Show Compressed Copy",
-                                       value: record.completedAt.formatted(date: .abbreviated, time: .shortened))
+                        if let date = record.completedAt {
+                            LabeledContent("Show Compressed Copy", value: date.formatted(date: .abbreviated, time: .shortened))
+                        } else {
+                            Text("Show Compressed Copy")
+                        }
                     }
                 }
             }

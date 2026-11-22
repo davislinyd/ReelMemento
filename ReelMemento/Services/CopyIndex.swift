@@ -8,7 +8,10 @@ struct CopyRecord: Codable, Hashable, Sendable {
     let outputAssetID: String
     let sourceAssetID: String
     let sourceFilename: String?
-    let completedAt: Date
+    /// Unknown for links inferred from the filename and capture date.
+    let completedAt: Date?
+    /// Linked by filename and capture date because no job recorded the copy.
+    var inferred: Bool?
 }
 
 enum OriginalState: Sendable {
@@ -73,10 +76,13 @@ final class CopyIndex {
         let unchecked = assets.map(\.id).filter { records[$0] == nil && !nameChecked.contains($0) }
         guard !unchecked.isEmpty else { return }
         scan = Task {
-            let matched = await Self.outputNamed(unchecked)
+            let found = await Self.scanNames(unchecked)
             guard !Task.isCancelled else { return }
             nameChecked.formUnion(unchecked)
-            nameMatched.formUnion(matched)
+            nameMatched.formUnion(found.matched)
+            let links = found.links.filter { records[$0.outputAssetID] == nil }
+            for link in links { records[link.outputAssetID] = link }
+            if !links.isEmpty, let url { Self.save(records, to: url) }
             recompute()
         }
     }
@@ -84,7 +90,7 @@ final class CopyIndex {
     /// Compressed copies of `sourceID` that are in the Library, newest first.
     func copies(of sourceID: String) -> [CopyRecord] {
         records.values.filter { $0.sourceAssetID == sourceID && assetIDs.contains($0.outputAssetID) }
-            .sorted { $0.completedAt > $1.completedAt }
+            .sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
     }
 
     private func recompute() {
@@ -114,16 +120,53 @@ final class CopyIndex {
         return result
     }
 
-    /// Assets named like this app's outputs. Runs off the main actor: resource lookups are slow
-    /// for large libraries.
-    private nonisolated static func outputNamed(_ ids: [String]) async -> Set<String> {
+    /// Assets named like this app's outputs, and links to their originals where one can be found.
+    /// Runs off the main actor: resource lookups are slow for large libraries. Read-only.
+    private nonisolated static func scanNames(_ ids: [String]) async -> (matched: Set<String>, links: [CopyRecord]) {
         var matched: Set<String> = []
+        var links: [CopyRecord] = []
         PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil).enumerateObjects { asset, _, stop in
             if Task.isCancelled { stop.pointee = true; return }
-            let name = PHAssetResource.assetResources(for: asset).first { $0.type == .video }?.originalFilename
-            if let name, VideoSaveService.isOutputFilename(name) { matched.insert(asset.localIdentifier) }
+            guard let name = originalFilename(asset), VideoSaveService.isOutputFilename(name) else { return }
+            matched.insert(asset.localIdentifier)
+            guard let date = asset.creationDate,
+                  let source = inferSource(copyName: name, copyDate: date,
+                                           candidates: videos(capturedAt: date, excluding: asset.localIdentifier))
+            else { return }
+            links.append(CopyRecord(outputAssetID: asset.localIdentifier, sourceAssetID: source.id,
+                                    sourceFilename: source.filename, completedAt: nil, inferred: true))
         }
-        return matched
+        return (matched, links)
+    }
+
+    /// A copy keeps its original's capture date and base name (`VideoSaveService.save`,
+    /// `outputFilename`). Links only when exactly one non-copy video matches both.
+    nonisolated static func inferSource(copyName: String, copyDate: Date,
+                                        candidates: [(id: String, filename: String, date: Date)]) -> (id: String, filename: String)? {
+        guard let base = VideoSaveService.sourceBaseName(ofOutput: copyName)?.lowercased(), !base.isEmpty else { return nil }
+        let matches = candidates.filter {
+            $0.date == copyDate && !VideoSaveService.isOutputFilename($0.filename)
+                && ($0.filename as NSString).deletingPathExtension.lowercased() == base
+        }
+        guard matches.count == 1 else { return nil }
+        return (matches[0].id, matches[0].filename)
+    }
+
+    private nonisolated static func originalFilename(_ asset: PHAsset) -> String? {
+        PHAssetResource.assetResources(for: asset).first { $0.type == .video }?.originalFilename
+    }
+
+    private nonisolated static func videos(capturedAt date: Date, excluding id: String) -> [(id: String, filename: String, date: Date)] {
+        let options = PHFetchOptions()
+        options.includeHiddenAssets = true
+        options.predicate = NSPredicate(format: "mediaType == %d AND creationDate == %@",
+                                        PHAssetMediaType.video.rawValue, date as NSDate)
+        var result: [(id: String, filename: String, date: Date)] = []
+        PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in
+            guard asset.localIdentifier != id, let name = originalFilename(asset), let created = asset.creationDate else { return }
+            result.append((asset.localIdentifier, name, created))
+        }
+        return result
     }
 
     nonisolated static func load(_ url: URL) -> [String: CopyRecord] {
@@ -137,7 +180,10 @@ final class CopyIndex {
     nonisolated static func save(_ records: [String: CopyRecord], to url: URL) {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(records.values.sorted { $0.completedAt < $1.completedAt }) else { return }
+        let sorted = records.values.sorted {
+            ($0.completedAt ?? .distantPast, $0.outputAssetID) < ($1.completedAt ?? .distantPast, $1.outputAssetID)
+        }
+        guard let data = try? encoder.encode(sorted) else { return }
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUnlessOpen])
     }
 }

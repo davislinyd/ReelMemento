@@ -45,6 +45,57 @@ final class CopyIndexTests: XCTestCase {
         XCTAssertEqual(s, ["a": .hasCopy, "b": .copy(.present), "c": .copy(.present)])
     }
 
+    // MARK: Links inferred from filename and capture date
+
+    private let captured = Date(timeIntervalSince1970: 1_755_239_400)
+
+    func testInfersTheOnlyVideoWithSameBaseNameAndCaptureDate() {
+        let candidates = [(id: "src", filename: "IMG_8976.MOV", date: captured),
+                          (id: "otherName", filename: "IMG_8977.MOV", date: captured),
+                          (id: "otherDate", filename: "IMG_8976.MOV", date: captured.addingTimeInterval(1)),
+                          (id: "anotherCopy", filename: "IMG_8976_RM720p.MOV", date: captured)]
+        let source = CopyIndex.inferSource(copyName: "IMG_8976_RM1080p.MOV", copyDate: captured, candidates: candidates)
+        XCTAssertEqual(source?.id, "src")
+        XCTAssertEqual(source?.filename, "IMG_8976.MOV")
+    }
+
+    func testInferenceIgnoresCaseAndExtension() {
+        let candidates = [(id: "src", filename: "img_8976.mp4", date: captured)]
+        XCTAssertEqual(CopyIndex.inferSource(copyName: "IMG_8976_RM.MOV", copyDate: captured, candidates: candidates)?.id, "src")
+    }
+
+    func testNoInferenceWhenAmbiguousOrMissing() {
+        let twins = [(id: "a", filename: "IMG_8976.MOV", date: captured), (id: "b", filename: "IMG_8976.MOV", date: captured)]
+        XCTAssertNil(CopyIndex.inferSource(copyName: "IMG_8976_RM1080p.MOV", copyDate: captured, candidates: twins))
+        XCTAssertNil(CopyIndex.inferSource(copyName: "IMG_8976_RM1080p.MOV", copyDate: captured, candidates: []))
+        XCTAssertNil(CopyIndex.inferSource(copyName: "IMG_8976.MOV", copyDate: captured,
+                                           candidates: [(id: "a", filename: "IMG_8976.MOV", date: captured)]),
+                     "only names this app gives its outputs are inferred")
+    }
+
+    func testInferredLinkCountsLikeARecord() {
+        var inferred = record("out", from: "src")
+        inferred.inferred = true
+        XCTAssertEqual(statuses(["out", "src"], [inferred], existing: ["src"], named: ["out"]),
+                       ["out": .copy(.present), "src": .hasCopy])
+        XCTAssertEqual(statuses(["out"], [inferred], named: ["out"]), ["out": .copy(.deleted)])
+    }
+
+    func testReadsRecordsWrittenByVersion0_2_11AndRoundTripsInferredLinks() throws {
+        let url = try makeTemporaryDirectory().appendingPathComponent("copy_records.json")
+        let old = #"[{"outputAssetID":"out","sourceAssetID":"src","sourceFilename":"IMG_1.MOV","completedAt":"2026-11-22T10:31:47Z"}]"#
+        try Data(old.utf8).write(to: url)
+        var records = CopyIndex.load(url)
+        XCTAssertNotNil(records["out"]?.completedAt)
+        XCTAssertNil(records["out"]?.inferred)
+
+        records["out2"] = CopyRecord(outputAssetID: "out2", sourceAssetID: "src2", sourceFilename: "IMG_2.MOV",
+                                     completedAt: nil, inferred: true)
+        CopyIndex.save(records, to: url)
+        let reloaded = CopyIndex.load(url)
+        XCTAssertEqual(reloaded, records)
+    }
+
     func testRecordsOnlyVerifiedJobsAndPersists() throws {
         let url = try makeTemporaryDirectory().appendingPathComponent("copy_records.json")
         let index = CopyIndex(library: PhotoLibraryService(), url: url)

@@ -2840,6 +2840,23 @@
         }
       }
     },
+    "Linked to its original by filename and capture date.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked to its original by filename and capture date."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依檔名與拍攝時間對應到原始影片。"
+          }
+        }
+      }
+    },
     "Location (Photos)": {
       "extractionState": "manual",
       "localizations": {
@@ -5033,19 +5050,19 @@
         }
       }
     },
-    "This video is named like a ReelMemento copy, but there is no record of which video it was made from.": {
+    "This video is named like a ReelMemento copy, but no video with the same name and capture date was found.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This video is named like a ReelMemento copy, but there is no record of which video it was made from."
+            "value": "This video is named like a ReelMemento copy, but no video with the same name and capture date was found."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這部影片的檔名和影憶產生的副本相同，但沒有紀錄顯示它是由哪部影片壓縮而來。"
+            "value": "這部影片的檔名和影憶產生的副本相同，但找不到同名且拍攝時間相同的影片。"
           }
         }
       }

@@ -66,13 +66,19 @@ struct VideoSaveService: Sendable {
 
     /// True for names this app gives its outputs (`…_RM1080p.MOV`). Name-based only: it cannot
     /// prove where a file came from.
-    static func isOutputFilename(_ name: String) -> Bool {
+    static func isOutputFilename(_ name: String) -> Bool { sourceBaseName(ofOutput: name) != nil }
+
+    /// The original's base name for an output name (`IMG_0001_RM1080p.MOV` → `IMG_0001`), or nil
+    /// when the name is not one this app gives its outputs.
+    static func sourceBaseName(ofOutput name: String) -> String? {
         let lower = name.lowercased()
-        return ResolutionPreset.allCases.contains { preset in
+        for preset in ResolutionPreset.allCases {
             var profile = CompressionProfile.default
             profile.resolution = preset
-            return lower.hasSuffix(outputFilename(original: "", profile: profile).lowercased())
+            let suffix = outputFilename(original: "", profile: profile)
+            if lower.hasSuffix(suffix.lowercased()) { return String(name.dropLast(suffix.count)) }
         }
+        return nil
     }
 
     /// Possible duplicates after an interrupted save: same capture date and close duration,

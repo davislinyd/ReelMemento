@@ -60,8 +60,10 @@ new natural size, so orientation metadata and display size stay consistent.
 are imported on launch). It is separate from the job list, so "Clear Finished" does not lose it.
 On every Library reload it checks which originals still exist (`existingIdentifiers`, hidden assets
 included) and marks copies "original in Photos / deleted / unknown" and originals "has a copy".
-Videos named like outputs (`VideoSaveService.isOutputFilename`) without a record are marked as
-copies with an unknown original; filenames are read off the main actor, once per launch.
+Videos named like outputs (`VideoSaveService.isOutputFilename`) without a record are linked to the
+one video with the same base name and the exact same capture date (a copy keeps both), and the
+link is saved as `inferred`; with no single match the original stays unknown. Filenames are read
+off the main actor, once per launch.
 
 On iOS 26+ each queue run submits a `BGContinuedProcessingTask` (identifier
 `com.reelmemento.app.conversion.<UUID>`, strategy `.fail`), so the iCloud download and the transcode

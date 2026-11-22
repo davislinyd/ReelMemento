@@ -276,8 +276,12 @@ final class ReliabilityTests: XCTestCase {
         for preset in ResolutionPreset.allCases {
             var profile = CompressionProfile.default
             profile.resolution = preset
-            XCTAssertTrue(VideoSaveService.isOutputFilename(VideoSaveService.outputFilename(original: "IMG_1234.MOV", profile: profile)))
+            let name = VideoSaveService.outputFilename(original: "IMG_1234.MOV", profile: profile)
+            XCTAssertTrue(VideoSaveService.isOutputFilename(name))
+            XCTAssertEqual(VideoSaveService.sourceBaseName(ofOutput: name), "IMG_1234")
+            XCTAssertEqual(VideoSaveService.sourceBaseName(ofOutput: name.lowercased()), "img_1234")
         }
+        XCTAssertNil(VideoSaveService.sourceBaseName(ofOutput: "IMG_1234.MOV"))
         XCTAssertFalse(VideoSaveService.isOutputFilename("IMG_1234.MOV"))
         XCTAssertFalse(VideoSaveService.isOutputFilename("FARM.MOV"))
     }
