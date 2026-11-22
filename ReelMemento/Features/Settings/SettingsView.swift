@@ -17,6 +17,7 @@ struct SettingsView: View {
                 Picker("Quality", selection: $settings.quality) {
                     ForEach(QualityLevel.allCases) { Text($0.label).tag($0) }
                 }
+                Text(settings.quality.summary).font(.footnote).foregroundStyle(.secondary)
             }
             Section {
                 Toggle("Strict metadata verification", isOn: $settings.strictMode)

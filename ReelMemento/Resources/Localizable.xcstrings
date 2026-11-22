@@ -851,6 +851,23 @@
         }
       }
     },
+    "Balanced size and quality, suits most videos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balanced size and quality, suits most videos."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檔案大小與畫質平衡，適合大多數影片。"
+          }
+        }
+      }
+    },
     "Best effort (reported, not required)": {
       "extractionState": "manual",
       "localizations": {
@@ -2330,6 +2347,23 @@
         }
       }
     },
+    "In the picker, tap the filter button at the bottom left to show only videos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the picker, tap the filter button at the bottom left to show only videos."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在選取畫面中點左下角的篩選按鈕，即可只顯示影片。"
+          }
+        }
+      }
+    },
     "It may have been deleted from Photos.": {
       "extractionState": "manual",
       "localizations": {
@@ -2428,6 +2462,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "解析度大幅縮小（%1$@ → %2$@），細節與小字會變得較模糊。"
+          }
+        }
+      }
+    },
+    "Larger file, closest to the original (about 40% more data than Standard).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Larger file, closest to the original (about 40% more data than Standard)."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檔案較大，最接近原始畫質（資料量約比標準多 40%）。"
           }
         }
       }
@@ -3737,6 +3788,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "節省"
+          }
+        }
+      }
+    },
+    "Saves the most space; fine detail and fast motion may look softer (about 30% less data than Standard).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves the most space; fine detail and fast motion may look softer (about 30% less data than Standard)."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最省空間，細節與快速動作可能較模糊（資料量約比標準少 30%）。"
           }
         }
       }

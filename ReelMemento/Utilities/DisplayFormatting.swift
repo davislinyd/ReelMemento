@@ -141,6 +141,15 @@ extension QualityLevel {
         case .compact: "Smaller file"
         }
     }
+
+    /// How the level differs from the others (percentages follow `bitrateMultiplier`).
+    var summary: LocalizedStringKey {
+        switch self {
+        case .high: "Larger file, closest to the original (about 40% more data than Standard)."
+        case .standard: "Balanced size and quality, suits most videos."
+        case .compact: "Saves the most space; fine detail and fast motion may look softer (about 30% less data than Standard)."
+        }
+    }
 }
 
 enum Formatters {

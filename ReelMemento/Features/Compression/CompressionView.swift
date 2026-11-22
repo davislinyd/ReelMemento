@@ -61,6 +61,15 @@ struct CompressionView: View {
                     Button("Go to Library") { model.selectedTab = .library }
                 } else {
                     LabeledContent("Selected videos", value: "\(model.selection.count)")
+                    Button {
+                        confirmation = makeConfirmation()
+                    } label: {
+                        Text("Start Compression").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("startCompression")
+                    .disabled(codecAvailable[profile.codec] == false)
                     if !preflight.isEmpty {
                         Label("\(preflight.count) will be skipped as unsupported.", systemImage: "nosign")
                             .foregroundStyle(.orange)
@@ -110,6 +119,7 @@ struct CompressionView: View {
                     }
                 }
                 .disabled(useDefaults)
+                Text(profile.quality.summary).font(.footnote).foregroundStyle(.secondary)
                 if codecAvailable[profile.codec] == false {
                     Label("\(profile.codec.displayName) encoding isn't available on this device.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.red)
@@ -141,14 +151,6 @@ struct CompressionView: View {
             Section("Summary") {
                 LabeledContent("Processing", value: String(localized: "On this iPhone, one video at a time"))
                 LabeledContent("Result", value: String(localized: "New video in Photos"))
-                Button {
-                    confirmation = makeConfirmation()
-                } label: {
-                    Label("Start Compression", systemImage: "play.fill").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("startCompression")
-                .disabled(model.selection.isEmpty || codecAvailable[profile.codec] == false)
             }
         }
         .navigationTitle("Compress")

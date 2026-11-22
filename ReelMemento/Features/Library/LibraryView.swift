@@ -359,8 +359,13 @@ struct LimitedAccessBanner: View {
     let onManage: () -> Void
     var body: some View {
         HStack {
-            Label("You've allowed access to selected videos only.", systemImage: "info.circle")
-                .font(.footnote)
+            VStack(alignment: .leading, spacing: 4) {
+                Label("You've allowed access to selected videos only.", systemImage: "info.circle")
+                    .font(.footnote)
+                // The system picker has no public option to start filtered to videos.
+                Text("In the picker, tap the filter button at the bottom left to show only videos.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Spacer()
             Button("Manage", action: onManage).font(.footnote.bold())
                 .accessibilityIdentifier("manageLimitedAccess")

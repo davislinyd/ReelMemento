@@ -68,7 +68,7 @@ final class FixtureSuiteUITests: XCTestCase {
     }
 
     /// Device only (Limited access): "Manage" opens the system picker instead of crashing. Never taps
-    /// inside the picker, so the selection is not changed, and never takes a screenshot of it.
+    /// inside the picker, so the selection is not changed, and never takes a screenshot of the picker.
     func testManageLimitedAccessOpensPicker() throws {
         #if targetEnvironment(simulator)
         throw XCTSkip("The simulator suite uses Full Access, so the banner is not shown.")
@@ -78,6 +78,11 @@ final class FixtureSuiteUITests: XCTestCase {
         app.launch()
         let manage = app.buttons["manageLimitedAccess"]
         XCTAssertTrue(manage.waitForExistence(timeout: 15), "Limited access banner not shown")
+        // Fixture mode: the Library lists only synthetic test videos, so this screenshot is safe.
+        let banner = XCTAttachment(screenshot: app.screenshot())
+        banner.name = "limited access banner"
+        banner.lifetime = .keepAlways
+        add(banner)
         manage.tap()
         sleep(3)
         XCTAssertEqual(app.state, .runningForeground, "the app crashed after tapping Manage")

@@ -10,6 +10,10 @@ final class ScreenshotUITests: XCTestCase {
         if let lang = ProcessInfo.processInfo.environment["RM_LANG"] {
             app.launchArguments += ["-AppleLanguages", "(\(lang))", "-AppleLocale", lang == "zh-Hant" ? "zh_TW" : "en_US"]
         }
+        // TEST_RUNNER_RM_ARGS="-quality compact": extra launch arguments, e.g. to show other settings.
+        if let extra = ProcessInfo.processInfo.environment["RM_ARGS"] {
+            app.launchArguments += extra.split(separator: " ").map(String.init)
+        }
         app.launch()
         let tabs = app.tabBars.buttons
         XCTAssertTrue(tabs.element(boundBy: 0).waitForExistence(timeout: 10))
