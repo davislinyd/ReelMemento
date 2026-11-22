@@ -16,7 +16,7 @@ struct ActivityView: View {
             #endif
             if queue.heldCount > 0 {
                 Section {
-                    Label("\(queue.heldCount) videos from your last session are waiting. Resume to compress them, or cancel the ones you no longer need.",
+                    Label("\(queue.heldCount) videos are paused. Resume to compress them, or cancel the ones you no longer need.",
                           systemImage: "pause.circle")
                     Button("Resume") { queue.resumeHeld() }
                         .accessibilityIdentifier("resumeHeldJobs")
@@ -32,9 +32,15 @@ struct ActivityView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if queue.isRunning {
-                Label("Keep ReelMemento open while compressing. If iOS suspends the app, the current video restarts safely next time.",
-                      systemImage: "info.circle")
-                    .font(.footnote).foregroundStyle(.secondary)
+                if #available(iOS 26, *) {
+                    Label("You can switch to other apps while compressing. If iOS stops the work, the current video restarts safely and the rest wait until you tap Resume.",
+                          systemImage: "info.circle")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Label("Keep ReelMemento open while compressing. If iOS suspends the app, the current video restarts safely next time.",
+                          systemImage: "info.circle")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
             if queue.jobs.isEmpty {
                 ContentUnavailableView("No Activity", systemImage: "tray",

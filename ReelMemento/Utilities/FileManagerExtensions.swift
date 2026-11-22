@@ -2,15 +2,16 @@ import Foundation
 
 extension FileManager {
     /// Per-job working directory in Application Support (not tmp: the system may purge tmp, and
-    /// crash recovery needs the files). Protected with `.completeUnlessOpen` so a file being
-    /// encoded stays writable if the device locks mid-job, and excluded from backups.
+    /// crash recovery needs the files). Protected with `.completeUntilFirstUserAuthentication` so a
+    /// job running in the background can still open its files after the device locks, and excluded
+    /// from backups.
     func workDirectory(for jobID: UUID) throws -> URL {
         let base = try url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             .appendingPathComponent("Work", isDirectory: true)
             .appendingPathComponent(jobID.uuidString, isDirectory: true)
         if !fileExists(atPath: base.path) {
             try createDirectory(at: base, withIntermediateDirectories: true,
-                                attributes: [.protectionKey: FileProtectionType.completeUnlessOpen])
+                                attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
             var dir = base
             var values = URLResourceValues()
             values.isExcludedFromBackup = true

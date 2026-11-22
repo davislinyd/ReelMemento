@@ -55,8 +55,14 @@ new natural size, so orientation metadata and display size stay consistent.
   marked failed with `possibleDuplicateImport`; retry requires confirmation and shows candidates
   (`VideoSaveService.duplicateCandidates`).
 
-Processing runs in the foreground; a `beginBackgroundTask` grace period finishes short work, and
-expiration cancels the active job cleanly. Thermal state `serious`/`critical` pauses the queue.
+On iOS 26+ each queue run submits a `BGContinuedProcessingTask` (identifier
+`com.reelmemento.app.conversion.<UUID>`, strategy `.fail`), so the iCloud download and the transcode
+continue after the user switches apps; the system shows the reported progress and lets the user stop
+it. Below iOS 26, or when the system declines the request, a `beginBackgroundTask` grace period is
+all there is. When background time ends (either way), the active cancellable job is put back in the
+queue and every waiting job is held until the user taps Resume. Work files use
+`.completeUntilFirstUserAuthentication` so background work keeps going while the device is locked.
+Thermal state `serious`/`critical` pauses the queue.
 
 ## Concurrency notes
 

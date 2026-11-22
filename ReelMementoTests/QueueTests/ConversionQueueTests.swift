@@ -151,10 +151,46 @@ final class ConversionQueueTests: XCTestCase {
         await waitUntil(queue) { queue.jobs[0].state == .transcoding }
         queue.handleBackgroundExpiration()
         await waitUntil(queue) { queue.jobs[0].state == .failed }
+        await waitUntil(queue) { !queue.isRunning }
+        queue.resumeHeld()
         await waitUntil(queue) { queue.jobs[1].state == .transcoding }
         queue.cancel(queue.jobs[1].id)
         await waitUntil(queue) { queue.jobs[1].state.isTerminal }
         XCTAssertEqual(queue.jobs[1].state, .cancelled, "a user cancel must never restart the job")
+    }
+
+    func testBackgroundExpirationRequeuesActiveJobAndHoldsTheRest() async {
+        let queue = ConversionQueue(pipeline: FakePipeline(mode: .hangUntilCancelled), store: MemoryStore())
+        queue.enqueue(assetIDs: ["A", "B"], profile: .default)
+        await waitUntil(queue) { queue.jobs[0].state == .transcoding }
+        queue.handleBackgroundExpiration()
+        await waitUntil(queue) { !queue.isRunning }
+        XCTAssertFalse(queue.isRunning, "nothing may restart while iOS suspends the app")
+        XCTAssertEqual(queue.jobs.map(\.state), [.queued, .queued])
+        XCTAssertEqual(queue.heldCount, 2)
+        queue.resumeHeld()
+        await waitUntil(queue) { queue.jobs[0].state == .transcoding }
+        XCTAssertEqual(queue.heldCount, 0)
+        queue.cancel(queue.jobs[0].id)
+        queue.cancel(queue.jobs[1].id)
+        await waitUntil(queue) { queue.jobs.allSatisfy { $0.state.isTerminal } }
+    }
+
+    func testProgressCoversTheWholeRun() async {
+        var reported: [(Double, Int, Int)] = []
+        var stopped = false
+        let lifecycle = QueueLifecycle(processingStarted: {}, processingStopped: { stopped = true },
+                                       progressChanged: { reported.append(($0, $1, $2)) })
+        let queue = ConversionQueue(pipeline: FakePipeline(mode: .success), store: MemoryStore(), lifecycle: lifecycle)
+        queue.enqueue(assetIDs: ["A", "B"], profile: .default)
+        await waitUntil(queue) { stopped }
+        XCTAssertTrue(stopped)
+        let fractions = reported.map(\.0)
+        XCTAssertEqual(fractions, fractions.sorted(), "progress must never go backwards")
+        XCTAssertEqual(reported.first?.0, 0)
+        XCTAssertEqual(reported.last?.0, 1)
+        XCTAssertEqual(reported.last?.1, 2)
+        XCTAssertTrue(reported.allSatisfy { $0.2 == 2 })
     }
 
     func testRecoveryRestartsJobInterruptedBeforeSave() async {

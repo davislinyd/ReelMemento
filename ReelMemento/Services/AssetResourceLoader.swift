@@ -33,7 +33,7 @@ struct AssetResourceLoader: Sendable {
         let fileURL = directory.appendingPathComponent("source").appendingPathExtension(ext.isEmpty ? "mov" : ext)
         try? FileManager.default.removeItem(at: fileURL)
         guard FileManager.default.createFile(atPath: fileURL.path, contents: nil,
-                                             attributes: [.protectionKey: FileProtectionType.completeUnlessOpen]) else {
+                                             attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]) else {
             throw ReelMementoError.exportFailed("cannot create \(fileURL.lastPathComponent)")
         }
         let sink = try ChunkSink(url: fileURL)

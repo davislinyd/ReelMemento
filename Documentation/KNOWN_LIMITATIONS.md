@@ -16,8 +16,10 @@
 - Live Photo still-frame markers (`still-image-time`) are never copied.
 - `mvhd` creation time becomes the export time. Photos and the app use the QuickTime
   `creationdate` item and the PHAsset creation date, both preserved.
-- One job at a time, foreground only. If iOS suspends the app, the current job restarts on next
-  launch; jobs that reached the Photos import step are never re-imported automatically.
+- One job at a time. Background processing needs iOS 26+ and is not guaranteed: iOS may stop it
+  (load, battery, or the user) and below iOS 26 only a short grace period exists. When it stops, the
+  current job restarts from the beginning and the rest wait for Resume; jobs that reached the Photos
+  import step are never re-imported automatically.
 - Under Limited Photos access the app can only add the copy to albums it can see.
 - The unsupported-format reason is stored in the language active when the job ran.
 - Synthetic fixtures carry the same QuickTime keys as iPhone recordings but are not real camera

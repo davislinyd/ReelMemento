@@ -363,6 +363,7 @@ struct LimitedAccessBanner: View {
                 .font(.footnote)
             Spacer()
             Button("Manage", action: onManage).font(.footnote.bold())
+                .accessibilityIdentifier("manageLimitedAccess")
         }
         .padding(10)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 10))

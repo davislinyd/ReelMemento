@@ -171,6 +171,23 @@
         }
       }
     },
+    "%lld videos are paused. Resume to compress them, or cancel the ones you no longer need.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld videos are paused. Resume to compress them, or cancel the ones you no longer need."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 部影片已暫停。點「繼續」開始壓縮，或取消不再需要的項目。"
+          }
+        }
+      }
+    },
     "%lld videos are stored in iCloud; their quality can only be checked after download.": {
       "extractionState": "manual",
       "localizations": {
@@ -184,23 +201,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "有 %lld 部影片儲存在 iCloud，下載後才能檢查畫質。"
-          }
-        }
-      }
-    },
-    "%lld videos from your last session are waiting. Resume to compress them, or cancel the ones you no longer need.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld videos from your last session are waiting. Resume to compress them, or cancel the ones you no longer need."
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上次有 %lld 部影片尚未處理。點「繼續」開始壓縮，或取消不再需要的項目。"
           }
         }
       }
@@ -1391,6 +1391,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "壓縮中"
+          }
+        }
+      }
+    },
+    "Compressing videos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compressing videos"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在壓縮影片"
           }
         }
       }
@@ -4829,6 +4846,23 @@
         }
       }
     },
+    "Video %lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video %lld of %lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld 部，共 %2$lld 部"
+          }
+        }
+      }
+    },
     "Video asset (Photos)": {
       "extractionState": "manual",
       "localizations": {
@@ -5012,6 +5046,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "寫入 metadata"
+          }
+        }
+      }
+    },
+    "You can switch to other apps while compressing. If iOS stops the work, the current video restarts safely and the rest wait until you tap Resume.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can switch to other apps while compressing. If iOS stops the work, the current video restarts safely and the rest wait until you tap Resume."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "壓縮時可以切換到其他 App。如果 iOS 停止了工作，目前的影片會安全地重新開始，其餘影片會等你點「繼續」。"
           }
         }
       }

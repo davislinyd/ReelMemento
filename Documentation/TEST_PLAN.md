@@ -63,6 +63,12 @@ it in a temporary folder with both Dolby Vision modes and writes `Documents/dv_p
    items the app itself creates. On a device the suite refuses to run with any other access level.
 3. Run `xcodebuild -scheme FixtureSuite -destination id=<device> test`.
 4. Copy back `Documents/fixture_suite_report.json` with `devicectl device copy from`.
+   Device-only tests (skipped on the simulator), run with `-only-testing:`:
+   - `testFixtureSuiteContinuesInBackground` switches to Settings for 5 minutes while the suite runs;
+     the "while in background" screenshot shows the system progress UI ("Compressing videos") and the
+     report's job times fall after `RM_BACKGROUND_AT`.
+   - `testManageLimitedAccessOpensPicker` taps "Manage" and checks the app survives (no screenshot:
+     the picker shows the whole library).
 5. Clean up via Settings → Developer → Test Fixtures → *Delete test items* (iOS asks for confirmation;
    only manifest items are deleted; the test clip only under Limited access).
 

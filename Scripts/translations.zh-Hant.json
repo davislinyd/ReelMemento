@@ -9,8 +9,8 @@
   "%lld videos are 4K or larger.": "有 %lld 部影片為 4K 或更高解析度。",
   "%lld videos are ReelMemento copies; compressing them again lowers quality further.": "有 %lld 部影片本身就是 ReelMemento 產生的副本，再次壓縮會讓畫質進一步下降。",
   "%lld videos are already waiting with these settings and won't be added twice.": "有 %lld 部影片已用相同設定在排隊中，不會重複加入。",
+  "%lld videos are paused. Resume to compress them, or cancel the ones you no longer need.": "有 %lld 部影片已暫停。點「繼續」開始壓縮，或取消不再需要的項目。",
   "%lld videos are stored in iCloud; their quality can only be checked after download.": "有 %lld 部影片儲存在 iCloud，下載後才能檢查畫質。",
-  "%lld videos from your last session are waiting. Resume to compress them, or cancel the ones you no longer need.": "上次有 %lld 部影片尚未處理。點「繼續」開始壓縮，或取消不再需要的項目。",
   "%lld videos may lose noticeable quality.": "有 %lld 部影片的畫質可能明顯下降。",
   "%lld videos were already compressed; this adds another copy.": "有 %lld 部影片已經壓縮過，這次會再新增一份副本。",
   "%lld will be skipped as unsupported.": "有 %lld 部影片因不支援而將略過。",
@@ -81,6 +81,7 @@
   "Compressed size": "壓縮後比例",
   "Compressed videos and their verification results appear here.": "壓縮過的影片與驗證結果會顯示在這裡。",
   "Compressing": "壓縮中",
+  "Compressing videos": "正在壓縮影片",
   "Compression failed. Your original video was not changed.": "壓縮失敗。你的原始影片沒有任何變更。",
   "Confirm Compression": "確認壓縮",
   "Connecting to iCloud…": "正在連線至 iCloud…",
@@ -284,6 +285,7 @@
   "Verifying in Photos": "在「照片」中驗證",
   "Version": "版本",
   "Video": "影片",
+  "Video %lld of %lld": "第 %1$lld 部，共 %2$lld 部",
   "Video asset (Photos)": "影片項目（照片）",
   "Video codec": "視訊編碼",
   "Video codec %@": "視訊編碼 %@",
@@ -295,6 +297,7 @@
   "Videos you allow ReelMemento to access appear here.": "你允許影憶存取的影片會顯示在這裡。",
   "What is preserved?": "會保留哪些資訊？",
   "Writing metadata": "寫入 metadata",
+  "You can switch to other apps while compressing. If iOS stops the work, the current video restarts safely and the rest wait until you tap Resume.": "壓縮時可以切換到其他 App。如果 iOS 停止了工作，目前的影片會安全地重新開始，其餘影片會等你點「繼續」。",
   "You've allowed access to selected videos only.": "你只允許存取選取的影片。",
   "Your original video is still in Photos. You can review it there; ReelMemento never deletes originals.": "你的原始影片仍在「照片」中，可以在那裡查看；影憶絕不會刪除原始檔。"
 }

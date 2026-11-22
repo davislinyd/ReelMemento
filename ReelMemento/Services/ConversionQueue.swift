@@ -22,6 +22,8 @@ final class ConversionQueue {
     @ObservationIgnored private var runner: Task<Void, Never>?
     @ObservationIgnored private var current: Task<PipelineOutcome, Error>?
     @ObservationIgnored private var requeueOnCancel = false
+    /// Jobs counted in the progress reported while the queue runs (reset each time it starts).
+    @ObservationIgnored private var batch: [UUID] = []
     @ObservationIgnored private let log = Logger(subsystem: "com.reelmemento.app", category: "queue")
 
     init(pipeline: any ConversionPipelineProtocol,
@@ -146,10 +148,13 @@ final class ConversionQueue {
 
     var isRunning: Bool { runner != nil }
 
-    /// Called when the system is about to suspend the app (background time expiring).
-    /// A cancellable active job is stopped and put back in the queue instead of failing.
+    /// Called when the system is about to suspend the app (background time expiring, or the user
+    /// stopped it from the system progress UI). A cancellable active job is stopped and put back in the
+    /// queue instead of failing, and all waiting jobs are held until the user resumes them.
     func handleBackgroundExpiration() {
+        heldJobIDs.formUnion(jobs.filter { $0.state == .queued }.map(\.id))
         guard let id = activeJobID, let i = index(id), jobs[i].state.isCancellable else { return }
+        heldJobIDs.insert(id)
         requeueOnCancel = true
         current?.cancel()
     }
@@ -158,10 +163,12 @@ final class ConversionQueue {
 
     private func startIfNeeded() {
         guard runner == nil, nextRunnable() != nil else { return }
-        lifecycle.processingStarted()
+        batch = []
         runner = Task { [weak self] in
             await self?.drain()
         }
+        reportProgress()   // before starting, so the background task opens with a current subtitle
+        lifecycle.processingStarted()
     }
 
     private func nextRunnable() -> ConversionJob? {
@@ -247,12 +254,43 @@ final class ConversionQueue {
         case nil: break
         }
         jobs[i].updatedAt = Date()
+        reportProgress()
         await persist()   // checkpoints must hit disk before the pipeline continues
     }
 
     private func updateProgress(jobID: UUID, _ value: Double) {
         guard let i = index(jobID), !jobs[i].state.isTerminal else { return }
         jobs[i].stageProgress = value
+        reportProgress()
+    }
+
+    /// Overall progress of the current run, including jobs added while it runs.
+    private func reportProgress() {
+        guard runner != nil else { return }
+        for job in jobs where !job.state.isTerminal && !heldJobIDs.contains(job.id) && !batch.contains(job.id) {
+            batch.append(job.id)
+        }
+        guard !batch.isEmpty else { return }
+        let fractions = batch.map { id in job(id).map(Self.fraction(of:)) ?? 1 }   // removed jobs are finished
+        lifecycle.progressChanged(fractions.reduce(0, +) / Double(batch.count),
+                                  fractions.filter { $0 >= 1 }.count, batch.count)
+    }
+
+    /// Rough share of a job's work: the iCloud download and the transcode take most of the time.
+    private static func fraction(of job: ConversionJob) -> Double {
+        if job.state.isTerminal { return 1 }
+        let stage: (start: Double, span: Double)
+        switch job.state {
+        case .fetchingOriginal: stage = (0, 0.3)
+        case .readingMetadata: stage = (0.3, 0.02)
+        case .transcoding: stage = (0.32, 0.5)
+        case .writingMetadata: stage = (0.82, 0.03)
+        case .verifyingFile: stage = (0.85, 0.05)
+        case .savingToPhotos: stage = (0.9, 0.05)
+        case .verifyingPhotosAsset: stage = (0.95, 0.05)
+        default: return 0
+        }
+        return stage.start + stage.span * min(max(job.stageProgress, 0), 1)
     }
 
     private func finish(_ jobID: UUID, state: ConversionState, error: JobError?, report: MetadataVerificationReport?,
@@ -264,6 +302,7 @@ final class ConversionQueue {
         if let report { jobs[i].report = report }
         jobs[i].stageProgress = state.isTerminal ? 1 : 0
         jobs[i].updatedAt = Date()
+        reportProgress()
         // Terminal: working files are no longer needed for recovery (re-verification uses Photos).
         FileManager.default.removeWorkDirectory(for: jobID)
     }
@@ -290,5 +329,7 @@ final class ConversionQueue {
 struct QueueLifecycle {
     var processingStarted: () -> Void
     var processingStopped: () -> Void
+    /// Overall progress 0…1 of the current run, finished job count, total job count.
+    var progressChanged: (Double, Int, Int) -> Void = { _, _, _ in }
     static let none = QueueLifecycle(processingStarted: {}, processingStopped: {})
 }

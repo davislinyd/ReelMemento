@@ -1,3 +1,4 @@
+import BackgroundTasks
 import Observation
 import Photos
 import SwiftUI
@@ -84,14 +85,18 @@ final class AppModel {
             duplicateCandidates: { saver.duplicateCandidates(sourceAssetID: $0, expectedDuration: $1) },
             lifecycle: QueueLifecycle(
                 processingStarted: {
-                    // Foreground processing is the reliable path: keep the screen awake and ask for
-                    // the short extra time iOS grants when the user leaves the app.
+                    // Keep the screen awake in the foreground, and ask iOS to keep running when the
+                    // user switches to another app.
                     UIApplication.shared.isIdleTimerDisabled = true
-                    backgroundTask.begin()
+                    backgroundTask.begin(title: String(localized: "Compressing videos"))
                 },
                 processingStopped: {
                     UIApplication.shared.isIdleTimerDisabled = false
                     backgroundTask.end()
+                },
+                progressChanged: { fraction, finished, total in
+                    backgroundTask.update(fraction: fraction,
+                                          subtitle: String(localized: "Video \(min(finished + 1, total)) of \(total)"))
                 }))
         self.queue = queue
         backgroundTask.onExpiration = { [weak queue] in queue?.handleBackgroundExpiration() }
@@ -104,26 +109,93 @@ final class AppModel {
     }
 }
 
-/// Wraps `beginBackgroundTask`: limited extra time, never unlimited encoding while suspended.
+/// Background execution while the queue runs. On iOS 26+ a `BGContinuedProcessingTask` keeps the work
+/// going after the user leaves the app (the system shows its progress and lets the user stop it).
+/// Otherwise, or when the system declines, `beginBackgroundTask` grants only a short grace period.
+/// Either way, when time runs out `onExpiration` is called and the work must stop.
 @MainActor
 final class BackgroundTaskHolder {
-    private var id: UIBackgroundTaskIdentifier = .invalid
+    private static let identifierPrefix = "com.reelmemento.app.conversion."
+    private var legacyID: UIBackgroundTaskIdentifier = .invalid
+    /// Identifier of the submitted continued-processing request, until `end()`.
+    private var requestID: String?
+    /// The running `BGContinuedProcessingTask` once the system launched it.
+    private var task: BGTask?
+    private var fraction = 0.0
+    private var subtitle = ""
     var onExpiration: (() -> Void)?
 
-    func begin() {
-        guard id == .invalid else { return }
-        id = UIApplication.shared.beginBackgroundTask(withName: "ReelMemento.conversion") { [weak self] in
-            MainActor.assumeIsolated {
-                self?.onExpiration?()
-                self?.end()
-            }
+    func begin(title: String) {
+        guard legacyID == .invalid, requestID == nil else { return }
+        if #available(iOS 26, *), submitContinued(title: title) { return }
+        legacyID = UIApplication.shared.beginBackgroundTask(withName: "ReelMemento.conversion") { [weak self] in
+            MainActor.assumeIsolated { self?.expire() }
         }
     }
 
-    func end() {
-        guard id != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(id)
-        id = .invalid
+    /// Progress must keep moving, or the system treats the task as stalled and stops it.
+    func update(fraction: Double, subtitle: String) {
+        let subtitleChanged = subtitle != self.subtitle
+        self.fraction = fraction
+        self.subtitle = subtitle
+        guard #available(iOS 26, *), let task = task as? BGContinuedProcessingTask else { return }
+        task.progress.completedUnitCount = Int64(fraction * Double(task.progress.totalUnitCount))
+        if subtitleChanged { task.updateTitle(task.title, subtitle: subtitle) }
+    }
+
+    func end(success: Bool = true) {
+        task?.setTaskCompleted(success: success)
+        task = nil
+        requestID = nil
+        if legacyID != .invalid {
+            UIApplication.shared.endBackgroundTask(legacyID)
+            legacyID = .invalid
+        }
+    }
+
+    private func expire() {
+        onExpiration?()
+        end(success: false)
+    }
+
+    @available(iOS 26, *)
+    private func submitContinued(title: String) -> Bool {
+        let id = Self.identifierPrefix + UUID().uuidString
+        // A handler per unique identifier: wildcard handlers were not always matched on early iOS 26.
+        guard BGTaskScheduler.shared.register(forTaskWithIdentifier: id, using: .main,
+                                              launchHandler: Self.launchHandler(holder: self, requestID: id)) else {
+            return false
+        }
+        let request = BGContinuedProcessingTaskRequest(identifier: id, title: title, subtitle: subtitle)
+        request.strategy = .fail   // run now or fall back; a queued request could start long after
+        do { try BGTaskScheduler.shared.submit(request) } catch { return false }
+        requestID = id
+        return true
+    }
+
+    private func attach(_ task: BGTask, requestID id: String) {
+        guard #available(iOS 26, *), id == requestID, let task = task as? BGContinuedProcessingTask else {
+            task.setTaskCompleted(success: true)   // processing already stopped before the launch
+            return
+        }
+        self.task = task
+        task.expirationHandler = Self.expirationHandler(holder: self)
+        task.progress.totalUnitCount = 1000
+        update(fraction: fraction, subtitle: subtitle)
+        task.updateTitle(task.title, subtitle: subtitle)
+    }
+
+    // BackgroundTasks calls these off the main actor's executor: keep them nonisolated (Swift 6 traps
+    // on MainActor-isolated closures invoked elsewhere).
+    nonisolated private static func launchHandler(holder: BackgroundTaskHolder, requestID: String) -> @Sendable (BGTask) -> Void {
+        { [weak holder] task in
+            nonisolated(unsafe) let task = task
+            MainActor.assumeIsolated { holder?.attach(task, requestID: requestID) }   // registered on `.main`
+        }
+    }
+
+    nonisolated private static func expirationHandler(holder: BackgroundTaskHolder) -> @Sendable () -> Void {
+        { [weak holder] in Task { @MainActor in holder?.expire() } }
     }
 }
 
