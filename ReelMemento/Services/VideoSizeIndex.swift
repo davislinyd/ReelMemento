@@ -12,6 +12,8 @@ struct VideoSizeInfo: Codable, Hashable, Sendable {
 
 /// Measures and caches original file sizes for the Library. Sizes are read from the local
 /// original file (network access off, nothing is downloaded); results persist in Caches.
+/// A cached size, measured or estimated, is reused until Photos reports a newer modification date:
+/// an unchanged video cannot change size, so it is never measured twice.
 @MainActor
 @Observable
 final class VideoSizeIndex {
@@ -22,8 +24,6 @@ final class VideoSizeIndex {
     @ObservationIgnored private let library: PhotoLibraryService
     @ObservationIgnored private let cacheURL: URL?
     @ObservationIgnored private var scan: Task<Void, Never>?
-    /// Estimates are re-checked once per launch, in case the original has since been downloaded.
-    @ObservationIgnored private var recheckedEstimates: Set<String> = []
 
     init(library: PhotoLibraryService, cacheURL: URL? = VideoSizeIndex.defaultCacheURL) {
         self.library = library
@@ -38,9 +38,7 @@ final class VideoSizeIndex {
 
     func refresh(_ assets: [VideoAsset]) {
         scan?.cancel()
-        let stale = assets.filter {
-            Self.needsMeasurement(sizes[$0.id], for: $0, estimateRechecked: recheckedEstimates.contains($0.id))
-        }
+        let stale = assets.filter { Self.needsMeasurement(sizes[$0.id], for: $0) }
         pending = stale.count
         guard !stale.isEmpty else { return }
         scan = Task { [library] in
@@ -52,34 +50,32 @@ final class VideoSizeIndex {
                 }
                 var batch: [String: VideoSizeInfo] = [:]
                 while let (id, info) = await group.next() {
-                    if Task.isCancelled { group.cancelAll(); break }
                     batch[id] = info
+                    if Task.isCancelled { group.cancelAll(); break }
                     if let asset = next.next() { group.addTask { await Self.measure(asset, library) } }
                     // Publish in batches so the grid does not re-sort after every single video.
                     if batch.count >= 25 { commit(&batch) }
                 }
-                // A cancelled scan must not touch `pending`, which now belongs to the newer scan.
-                if !Task.isCancelled { commit(&batch) }
+                // A cancelled scan keeps what it measured but must not touch `pending`, which now
+                // belongs to the newer scan.
+                commit(&batch, updatingPending: !Task.isCancelled)
             }
-            if let cacheURL { Self.saveCache(sizes, to: cacheURL) }
         }
     }
 
-    private func commit(_ batch: inout [String: VideoSizeInfo]) {
+    /// Publishes a batch and saves the cache right away, so sizes measured before the app is
+    /// suspended or quit are not measured again on the next launch.
+    private func commit(_ batch: inout [String: VideoSizeInfo], updatingPending: Bool = true) {
         guard !batch.isEmpty else { return }
-        for (id, info) in batch {
-            sizes[id] = info
-            if info.isEstimate { recheckedEstimates.insert(id) }
-        }
-        pending = max(0, pending - batch.count)
+        sizes.merge(batch) { $1 }
+        if updatingPending { pending = max(0, pending - batch.count) }
         batch.removeAll()
+        if let cacheURL { Self.saveCache(sizes, to: cacheURL) }
     }
 
-    nonisolated static func needsMeasurement(_ info: VideoSizeInfo?, for asset: VideoAsset,
-                                             estimateRechecked: Bool) -> Bool {
+    nonisolated static func needsMeasurement(_ info: VideoSizeInfo?, for asset: VideoAsset) -> Bool {
         guard let info else { return true }
-        if info.modificationDate != asset.modificationDate { return true }
-        return info.isEstimate && !estimateRechecked
+        return info.modificationDate != asset.modificationDate
     }
 
     private nonisolated static func measure(_ asset: VideoAsset, _ library: PhotoLibraryService) async -> (String, VideoSizeInfo) {

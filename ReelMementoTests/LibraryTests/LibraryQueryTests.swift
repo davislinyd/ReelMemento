@@ -123,15 +123,17 @@ final class LibraryQueryTests: XCTestCase {
         let modified = Date(timeIntervalSince1970: 1_000)
         let asset = VideoAsset(id: "x", creationDate: nil, modificationDate: modified, duration: 1, pixelWidth: 1, pixelHeight: 1)
         let measured = VideoSizeInfo(bytes: 1, isEstimate: false, modificationDate: modified)
-        XCTAssertTrue(VideoSizeIndex.needsMeasurement(nil, for: asset, estimateRechecked: false))
-        XCTAssertFalse(VideoSizeIndex.needsMeasurement(measured, for: asset, estimateRechecked: false))
+        XCTAssertTrue(VideoSizeIndex.needsMeasurement(nil, for: asset))
+        XCTAssertFalse(VideoSizeIndex.needsMeasurement(measured, for: asset))
         var changed = measured
         changed.modificationDate = Date(timeIntervalSince1970: 2_000)
-        XCTAssertTrue(VideoSizeIndex.needsMeasurement(changed, for: asset, estimateRechecked: true))
+        XCTAssertTrue(VideoSizeIndex.needsMeasurement(changed, for: asset))
+        // An unchanged video keeps its estimate; it is not re-measured on every launch.
         var estimate = measured
         estimate.isEstimate = true
-        XCTAssertTrue(VideoSizeIndex.needsMeasurement(estimate, for: asset, estimateRechecked: false))
-        XCTAssertFalse(VideoSizeIndex.needsMeasurement(estimate, for: asset, estimateRechecked: true))
+        XCTAssertFalse(VideoSizeIndex.needsMeasurement(estimate, for: asset))
+        estimate.modificationDate = nil
+        XCTAssertTrue(VideoSizeIndex.needsMeasurement(estimate, for: asset))
     }
 
     func testSizeCacheRoundTrip() throws {
