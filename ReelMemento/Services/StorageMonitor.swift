@@ -83,23 +83,29 @@ struct StorageMonitor: Sendable {
         private let interval: Int
         private let free: @Sendable () -> Int64?
         private var calls = 0
-        private var trip: (free: Int64, fraction: Double)?
+        private var fraction = 0.0
+        private var tripFree: Int64?
 
         init(interval: Int = 30, free: @escaping @Sendable () -> Int64? = { StorageMonitor().freeBytes() }) {
             self.interval = interval
             self.free = free
         }
 
-        /// Free bytes and progress when the guard stopped the write.
-        var tripped: (free: Int64, fraction: Double)? { lock.withLock { trip } }
+        /// Free bytes when the guard stopped the write; nil while it hasn't.
+        var trippedFree: Int64? { lock.withLock { tripFree } }
 
-        /// - Parameter fraction: progress of the write 0…1, kept for the error report.
+        /// Progress of the last write that was let through (or stopped). Kept on every call, so a
+        /// disk that fills up between two capacity checks can still be projected.
+        var progress: Double { lock.withLock { fraction } }
+
+        /// - Parameter fraction: progress of the write 0…1.
         func hasRoom(fraction: Double) -> Bool {
             lock.withLock {
-                guard trip == nil else { return false }
+                guard tripFree == nil else { return false }
+                self.fraction = fraction
                 calls += 1
                 guard calls % interval == 0, let bytes = free(), bytes < Self.minimumFree else { return true }
-                trip = (bytes, fraction)
+                tripFree = bytes
                 return false
             }
         }

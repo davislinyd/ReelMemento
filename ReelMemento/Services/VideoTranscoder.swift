@@ -273,11 +273,11 @@ struct VideoTranscoder: Sendable {
     /// problem the user can act on, not as a failed compression. Call before the partial output is removed.
     private static func spaceError(_ error: Error?, guard writeGuard: StorageMonitor.WriteGuard, output: URL,
                                    estimatedBytes: Int64) -> ReelMementoError? {
-        let trip = writeGuard.tripped
-        guard trip != nil || error.map(StorageMonitor.isOutOfSpace) == true else { return nil }
+        let trippedFree = writeGuard.trippedFree
+        guard trippedFree != nil || error.map(StorageMonitor.isOutOfSpace) == true else { return nil }
         let required = StorageMonitor.spaceNeeded(written: FileManager.default.fileSize(at: output) ?? 0,
-                                                  estimated: estimatedBytes, fraction: trip?.fraction ?? 0)
-        return .insufficientStorage(required: required, available: trip?.free ?? StorageMonitor().freeBytes() ?? 0)
+                                                  estimated: estimatedBytes, fraction: writeGuard.progress)
+        return .insufficientStorage(required: required, available: trippedFree ?? StorageMonitor().freeBytes() ?? 0)
     }
 
     // MARK: - Settings

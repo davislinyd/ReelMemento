@@ -87,13 +87,21 @@ final class ReliabilityTests: XCTestCase {
         let free = Free()
         let guardrail = StorageMonitor.WriteGuard(interval: 3) { free.value }
         XCTAssertTrue(guardrail.hasRoom(fraction: 0.1))
+        XCTAssertNil(guardrail.trippedFree)
         free.value = StorageMonitor.WriteGuard.minimumFree - 1
         XCTAssertTrue(guardrail.hasRoom(fraction: 0.2))    // checked only every 3rd call
         XCTAssertFalse(guardrail.hasRoom(fraction: 0.5))
-        XCTAssertEqual(guardrail.tripped?.free, StorageMonitor.WriteGuard.minimumFree - 1)
-        XCTAssertEqual(guardrail.tripped?.fraction, 0.5)
+        XCTAssertEqual(guardrail.trippedFree, StorageMonitor.WriteGuard.minimumFree - 1)
+        XCTAssertEqual(guardrail.progress, 0.5)
         free.value = 10_000_000_000
         XCTAssertFalse(guardrail.hasRoom(fraction: 0.6))    // stays stopped
+        XCTAssertEqual(guardrail.progress, 0.5)
+        // Progress is kept on every call, so a disk that fills up between checks can still be projected.
+        let running = StorageMonitor.WriteGuard(interval: 1_000) { 0 }
+        XCTAssertTrue(running.hasRoom(fraction: 0.3))
+        XCTAssertTrue(running.hasRoom(fraction: 0.4))
+        XCTAssertEqual(running.progress, 0.4)
+        XCTAssertNil(running.trippedFree)
         // Unknown capacity never stops a write.
         let unknown = StorageMonitor.WriteGuard(interval: 1) { nil }
         XCTAssertTrue(unknown.hasRoom(fraction: 0.5))
