@@ -131,6 +131,9 @@ final class LibraryViewModel {
     @ObservationIgnored private let copyIndex: CopyIndex
     @ObservationIgnored private let fixtureGuard: FixtureGuard
     @ObservationIgnored private var observer: LibraryChangeObserver?
+    @ObservationIgnored private var pendingReload: Task<Void, Never>?
+    /// Access mode of the last refresh; nil until the first one.
+    @ObservationIgnored private var refreshedLimited: Bool?
 
     init(library: PhotoLibraryService, sizeIndex: VideoSizeIndex, copyIndex: CopyIndex, fixtureGuard: FixtureGuard) {
         self.library = library
@@ -154,7 +157,7 @@ final class LibraryViewModel {
     func onAppear() {
         authorization = library.authorizationStatus()
         if observer == nil, canRead {
-            observer = LibraryChangeObserver { [weak self] in self?.reload() }
+            observer = LibraryChangeObserver { [weak self] in self?.scheduleReload() }
         }
         reload()
     }
@@ -162,15 +165,35 @@ final class LibraryViewModel {
     func reload() {
         guard canRead else { assets = []; return }
         let restrict = fixtureGuard.enabled ? fixtureGuard.allowedIdentifiers : nil
-        assets = library.fetchVideos(restrictTo: restrict)
+        let result = library.videoFetchResult(restrictTo: restrict)
+        observer?.track(result)
+        let fresh = library.videos(in: result)
+        let limited = authorization == .limited
+        // Refreshing unchanged videos would only cancel and restart the size and filename scans.
+        guard fresh != assets || limited != refreshedLimited else { return }
+        assets = fresh
+        refreshedLimited = limited
         sizeIndex.refresh(assets)
-        copyIndex.refresh(assets, limited: authorization == .limited)
+        copyIndex.refresh(assets, limited: limited)
+    }
+
+    /// Coalesces bursts of changes (iCloud sync, an import, a saved copy) into one reload every 2 s at most.
+    private func scheduleReload() {
+        guard pendingReload == nil else { return }
+        pendingReload = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            self?.pendingReload = nil
+            self?.reload()
+        }
     }
 }
 
 /// Bridges PHPhotoLibraryChangeObserver (an NSObject protocol) to a main-actor callback.
+/// `@unchecked Sendable`: `result` is only accessed under `lock`.
 final class LibraryChangeObserver: NSObject, PHPhotoLibraryChangeObserver, @unchecked Sendable {
     private let onChange: @MainActor () -> Void
+    private let lock = NSLock()
+    private var result: PHFetchResult<PHAsset>?
 
     init(onChange: @escaping @MainActor () -> Void) {
         self.onChange = onChange
@@ -180,7 +203,18 @@ final class LibraryChangeObserver: NSObject, PHPhotoLibraryChangeObserver, @unch
 
     deinit { PHPhotoLibrary.shared().unregisterChangeObserver(self) }
 
+    /// The Library's current fetch; changes outside it are ignored.
+    func track(_ result: PHFetchResult<PHAsset>) {
+        lock.withLock { self.result = result }
+    }
+
+    /// Photos reports every change (photos, iCloud sync, background analysis); only the listed videos matter.
     func photoLibraryDidChange(_ changeInstance: PHChange) {
-        Task { @MainActor in onChange() }
+        let concernsVideos = lock.withLock {
+            guard let result, let details = changeInstance.changeDetails(for: result) else { return false }
+            self.result = details.fetchResultAfterChanges
+            return true
+        }
+        if concernsVideos { Task { @MainActor in onChange() } }
     }
 }

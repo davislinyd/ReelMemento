@@ -96,9 +96,17 @@ final class CopyIndexTests: XCTestCase {
         XCTAssertEqual(reloaded, records)
     }
 
+    func testNameScanRoundTripsAndMissingFileIsEmpty() throws {
+        let url = try makeTemporaryDirectory().appendingPathComponent("copy_name_scan.json")
+        XCTAssertEqual(CopyIndex.loadScan(url), NameScan())
+        let scan = NameScan(checked: ["a", "b"], matched: ["b"])
+        CopyIndex.saveScan(scan, to: url)
+        XCTAssertEqual(CopyIndex.loadScan(url), scan)
+    }
+
     func testRecordsOnlyVerifiedJobsAndPersists() throws {
         let url = try makeTemporaryDirectory().appendingPathComponent("copy_records.json")
-        let index = CopyIndex(library: PhotoLibraryService(), url: url)
+        let index = CopyIndex(library: PhotoLibraryService(), url: url, scanURL: nil)
         var job = ConversionJob(sourceAssetID: "src", sourceFilename: "IMG_0001.MOV", profile: .default)
         job.outputAssetID = "out"
         job.state = .failed
@@ -115,7 +123,7 @@ final class CopyIndexTests: XCTestCase {
         index.record(noOutput)
         XCTAssertEqual(index.records.count, 1)
 
-        let reloaded = CopyIndex(library: PhotoLibraryService(), url: url)
+        let reloaded = CopyIndex(library: PhotoLibraryService(), url: url, scanURL: nil)
         XCTAssertEqual(reloaded.records["out"]?.sourceAssetID, "src")
         XCTAssertEqual(reloaded.records["out"]?.sourceFilename, "IMG_0001.MOV")
     }

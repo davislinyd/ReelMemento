@@ -27,14 +27,20 @@ struct PhotoLibraryService: Sendable {
 
     /// All videos visible to the app (respects Limited access automatically).
     func fetchVideos(newestFirst: Bool = true, restrictTo identifiers: Set<String>? = nil) -> [VideoAsset] {
+        videos(in: videoFetchResult(newestFirst: newestFirst, restrictTo: identifiers))
+    }
+
+    /// The fetch behind `fetchVideos`, kept by the Library to tell which Photos changes concern it.
+    func videoFetchResult(newestFirst: Bool = true, restrictTo identifiers: Set<String>? = nil) -> PHFetchResult<PHAsset> {
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: !newestFirst)]
-        let result: PHFetchResult<PHAsset>
         if let identifiers {
-            result = PHAsset.fetchAssets(withLocalIdentifiers: Array(identifiers), options: options)
-        } else {
-            result = PHAsset.fetchAssets(with: .video, options: options)
+            return PHAsset.fetchAssets(withLocalIdentifiers: Array(identifiers), options: options)
         }
+        return PHAsset.fetchAssets(with: .video, options: options)
+    }
+
+    func videos(in result: PHFetchResult<PHAsset>) -> [VideoAsset] {
         var assets: [VideoAsset] = []
         assets.reserveCapacity(result.count)
         result.enumerateObjects { asset, _, _ in

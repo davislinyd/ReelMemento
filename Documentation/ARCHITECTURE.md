@@ -63,7 +63,12 @@ included) and marks copies "original in Photos / deleted / unknown" and original
 Videos named like outputs (`VideoSaveService.isOutputFilename`) without a record are linked to the
 one video with the same base name and the exact same capture date (a copy keeps both), and the
 link is saved as `inferred`; with no single match the original stays unknown. Filenames are read
-off the main actor, once per launch.
+off the main actor, once per video: checked identifiers are kept in Caches (`copy_name_scan.json`),
+and a scan cut short by a newer Library reload keeps what it already checked.
+
+The Library reloads only for Photos changes that touch its own video fetch (`changeDetails(for:)`;
+photos, iCloud sync and analysis of other assets are ignored), at most once every 2 s, and refreshes
+the size and filename scans only when the video list or access mode actually changed.
 
 On iOS 26+ each queue run submits a `BGContinuedProcessingTask` (identifier
 `com.reelmemento.app.conversion.<UUID>`, strategy `.fail`), so the iCloud download and the transcode

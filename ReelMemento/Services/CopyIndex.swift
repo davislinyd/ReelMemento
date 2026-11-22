@@ -14,6 +14,14 @@ struct CopyRecord: Codable, Hashable, Sendable {
     var inferred: Bool?
 }
 
+/// Filename scan results, kept in Caches so each video is read once, not once per launch.
+struct NameScan: Codable, Equatable, Sendable {
+    /// Assets whose filename was checked (filenames never change).
+    var checked: Set<String> = []
+    /// Checked assets named like this app's outputs.
+    var matched: Set<String> = []
+}
+
 enum OriginalState: Sendable {
     case present
     case deleted
@@ -38,18 +46,24 @@ final class CopyIndex {
     private(set) var status: [String: CopyStatus] = [:]
 
     @ObservationIgnored private let url: URL?
+    @ObservationIgnored private let scanURL: URL?
     @ObservationIgnored private let library: PhotoLibraryService
     @ObservationIgnored private var assetIDs: Set<String> = []
     @ObservationIgnored private var limited = false
-    /// Assets whose filename was already checked this launch (filenames never change).
-    @ObservationIgnored private var nameChecked: Set<String> = []
-    @ObservationIgnored private var nameMatched: Set<String> = []
+    @ObservationIgnored private var nameScan: NameScan
     @ObservationIgnored private var scan: Task<Void, Never>?
 
-    init(library: PhotoLibraryService, url: URL? = CopyIndex.defaultURL) {
+    init(library: PhotoLibraryService, url: URL? = CopyIndex.defaultURL, scanURL: URL? = CopyIndex.defaultScanURL) {
         self.library = library
         self.url = url
+        self.scanURL = scanURL
         self.records = url.map(Self.load) ?? [:]
+        self.nameScan = scanURL.map(Self.loadScan) ?? NameScan()
+    }
+
+    nonisolated static var defaultScanURL: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("copy_name_scan.json")
     }
 
     nonisolated static var defaultURL: URL? {
@@ -73,13 +87,15 @@ final class CopyIndex {
         self.limited = limited
         recompute()
         scan?.cancel()
-        let unchecked = assets.map(\.id).filter { records[$0] == nil && !nameChecked.contains($0) }
+        let unchecked = assets.map(\.id).filter { records[$0] == nil && !nameScan.checked.contains($0) }
         guard !unchecked.isEmpty else { return }
         scan = Task {
+            // A cancelled scan still keeps what it checked, so the next one continues instead of restarting.
             let found = await Self.scanNames(unchecked)
-            guard !Task.isCancelled else { return }
-            nameChecked.formUnion(unchecked)
-            nameMatched.formUnion(found.matched)
+            guard !found.checked.isEmpty else { return }
+            nameScan.checked.formUnion(found.checked)
+            nameScan.matched.formUnion(found.matched)
+            if let scanURL { Self.saveScan(nameScan, to: scanURL) }
             let links = found.links.filter { records[$0.outputAssetID] == nil }
             for link in links { records[link.outputAssetID] = link }
             if !links.isEmpty, let url { Self.save(records, to: url) }
@@ -97,7 +113,7 @@ final class CopyIndex {
         let sources = Set(records.values.filter { assetIDs.contains($0.outputAssetID) }.map(\.sourceAssetID))
         status = Self.statuses(assetIDs: assetIDs, records: records,
                                existingSources: library.existingIdentifiers(Array(sources)),
-                               nameMatched: nameMatched, limited: limited)
+                               nameMatched: nameScan.matched, limited: limited)
     }
 
     /// Records win over filename matches, and being a copy wins over having one.
@@ -121,12 +137,15 @@ final class CopyIndex {
     }
 
     /// Assets named like this app's outputs, and links to their originals where one can be found.
-    /// Runs off the main actor: resource lookups are slow for large libraries. Read-only.
-    private nonisolated static func scanNames(_ ids: [String]) async -> (matched: Set<String>, links: [CopyRecord]) {
+    /// Runs off the main actor: resource lookups are slow for large libraries. Read-only. When cancelled,
+    /// returns the assets checked so far.
+    private nonisolated static func scanNames(_ ids: [String]) async -> (checked: Set<String>, matched: Set<String>, links: [CopyRecord]) {
+        var checked: Set<String> = []
         var matched: Set<String> = []
         var links: [CopyRecord] = []
         PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil).enumerateObjects { asset, _, stop in
             if Task.isCancelled { stop.pointee = true; return }
+            checked.insert(asset.localIdentifier)
             guard let name = originalFilename(asset), VideoSaveService.isOutputFilename(name) else { return }
             matched.insert(asset.localIdentifier)
             guard let date = asset.creationDate,
@@ -136,7 +155,7 @@ final class CopyIndex {
             links.append(CopyRecord(outputAssetID: asset.localIdentifier, sourceAssetID: source.id,
                                     sourceFilename: source.filename, completedAt: nil, inferred: true))
         }
-        return (matched, links)
+        return (checked, matched, links)
     }
 
     /// A copy keeps its original's capture date and base name (`VideoSaveService.save`,
@@ -175,6 +194,18 @@ final class CopyIndex {
         guard let data = try? Data(contentsOf: url),
               let list = try? decoder.decode([CopyRecord].self, from: data) else { return [:] }
         return Dictionary(list.map { ($0.outputAssetID, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    nonisolated static func loadScan(_ url: URL) -> NameScan {
+        guard let data = try? Data(contentsOf: url), let scan = try? JSONDecoder().decode(NameScan.self, from: data) else {
+            return NameScan()
+        }
+        return scan
+    }
+
+    nonisolated static func saveScan(_ scan: NameScan, to url: URL) {
+        guard let data = try? JSONEncoder().encode(scan) else { return }
+        try? data.write(to: url, options: .atomic)
     }
 
     nonisolated static func save(_ records: [String: CopyRecord], to url: URL) {
