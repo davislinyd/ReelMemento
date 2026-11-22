@@ -1157,23 +1157,6 @@
         }
       }
     },
-    "Change app language in iOS Settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Change app language in iOS Settings"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 iOS「設定」中更改 App 語言"
-          }
-        }
-      }
-    },
     "Change the defaults in Settings.": {
       "extractionState": "manual",
       "localizations": {
@@ -2496,23 +2479,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "保留喜好項目狀態"
-          }
-        }
-      }
-    },
-    "Language": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Language"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "語言"
           }
         }
       }

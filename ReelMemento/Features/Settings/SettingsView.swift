@@ -45,13 +45,6 @@ struct SettingsView: View {
             } footer: {
                 Text("Change Photos access and language for ReelMemento.")
             }
-            Section("Language") {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    Link(destination: url) {
-                        Label("Change app language in iOS Settings", systemImage: "globe")
-                    }
-                }
-            }
             Section("Privacy") {
                 Text("All processing happens on this iPhone. ReelMemento has no account, no analytics, no ads and makes no network requests of its own. iCloud Photos may download an original when you compress a video stored in iCloud.")
                     .font(.footnote)
