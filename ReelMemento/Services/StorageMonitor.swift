@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 /// Free-space checks before work starts. Estimates are deliberately conservative but not exact:
@@ -52,6 +53,18 @@ struct StorageMonitor: Sendable {
         if let s = Self.shortfall(required: required, ownWrites: ownWrites, available: availableBytes(), free: freeBytes()) {
             throw ReelMementoError.insufficientStorage(required: s.required, available: s.available)
         }
+    }
+
+    /// A write failed because the disk is full. Checks wrapped errors too: AVAssetWriter often reports
+    /// a generic AVFoundation error with the POSIX error underneath.
+    static func isOutOfSpace(_ error: Error) -> Bool {
+        let ns = error as NSError
+        if (ns.domain == AVFoundationErrorDomain && ns.code == AVError.diskFull.rawValue)
+            || (ns.domain == NSCocoaErrorDomain && ns.code == NSFileWriteOutOfSpaceError)
+            || (ns.domain == NSPOSIXErrorDomain && ns.code == Int(ENOSPC)) {
+            return true
+        }
+        return (ns.userInfo[NSUnderlyingErrorKey] as? Error).map(isOutOfSpace) ?? false
     }
 
     static func shortfall(required: Int64, ownWrites: Int64, available: Int64?, free: Int64?) -> (required: Int64, available: Int64)? {

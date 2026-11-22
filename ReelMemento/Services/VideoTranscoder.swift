@@ -65,6 +65,7 @@ struct VideoTranscoder: Sendable {
         let bitrate = Self.targetBitrate(width: Int(target.width), height: Int(target.height), fps: Double(fps),
                                          codec: profile.codec, quality: profile.quality,
                                          sourceBitrate: Double(sourceRate), hdr: isHLG)
+        let estimatedBytes = StorageMonitor.estimatedOutputBytes(duration: duration.seconds, bitrate: bitrate)
         let plan = try await metadataWriter.plan(for: asset)
 
         // Reader
@@ -180,6 +181,7 @@ struct VideoTranscoder: Sendable {
         }
         guard writer.startWriting() else {
             reader.cancelReading()
+            if let full = Self.diskFullError(writer.error, output: output, estimatedBytes: estimatedBytes) { throw full }
             throw ReelMementoError.exportFailed(writer.error?.localizedDescription ?? "startWriting failed")
         }
         writer.startSession(atSourceTime: .zero)
@@ -233,9 +235,11 @@ struct VideoTranscoder: Sendable {
         guard succeeded, reader.status == .completed else {
             let readerError = reader.error?.localizedDescription
             let writerError = writer.error?.localizedDescription
+            let full = Self.diskFullError(writer.error, output: output, estimatedBytes: estimatedBytes)
             reader.cancelReading()
             writer.cancelWriting()
             try? FileManager.default.removeItem(at: output)
+            if let full { throw full }
             if let readerError { throw ReelMementoError.corruptSource(readerError) }
             throw ReelMementoError.exportFailed(writerError ?? "append failed")
         }
@@ -244,7 +248,9 @@ struct VideoTranscoder: Sendable {
         onFinalize()
         await writer.finishWriting()
         guard writer.status == .completed else {
+            let full = Self.diskFullError(writer.error, output: output, estimatedBytes: estimatedBytes)
             try? FileManager.default.removeItem(at: output)
+            if let full { throw full }
             throw ReelMementoError.exportFailed(writer.error?.localizedDescription ?? "finishWriting status \(writer.status.rawValue)")
         }
         progress(1)
@@ -267,6 +273,15 @@ struct VideoTranscoder: Sendable {
     /// half their extra cost). Capped at 90 % of the source bitrate so a re-encode never inflates
     /// the stream; whether the *file* got smaller is still checked from real sizes afterwards.
     /// 10-bit HDR gets 25 % more bits so highlight gradients don't band.
+    /// A full disk is reported as a storage problem the user can act on, not as a failed compression.
+    /// Call before the partial output is removed: what it already holds is a lower bound of the need.
+    private static func diskFullError(_ error: Error?, output: URL, estimatedBytes: Int64) -> ReelMementoError? {
+        guard let error, StorageMonitor.isOutOfSpace(error) else { return nil }
+        let written = FileManager.default.fileSize(at: output) ?? 0
+        return .insufficientStorage(required: max(estimatedBytes, written) + StorageMonitor.safetyMargin,
+                                    available: StorageMonitor().freeBytes() ?? 0)
+    }
+
     static func targetBitrate(width: Int, height: Int, fps: Double, codec: OutputCodec, quality: QualityLevel,
                               sourceBitrate: Double, hdr: Bool = false) -> Int {
         let bpp = (codec == .hevc ? 0.10 : 0.16) * (hdr ? 1.25 : 1) * quality.bitrateMultiplier

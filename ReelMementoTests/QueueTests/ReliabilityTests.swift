@@ -70,6 +70,18 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertEqual(t?.available, 4_000)
     }
 
+    func testDiskFullErrorsAreRecognized() {
+        XCTAssertTrue(StorageMonitor.isOutOfSpace(AVError(.diskFull)))
+        XCTAssertTrue(StorageMonitor.isOutOfSpace(CocoaError(.fileWriteOutOfSpace)))
+        XCTAssertTrue(StorageMonitor.isOutOfSpace(POSIXError(.ENOSPC)))
+        // AVAssetWriter often wraps the POSIX error in a generic AVFoundation error.
+        let wrapped = NSError(domain: AVFoundationErrorDomain, code: AVError.unknown.rawValue,
+                              userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))])
+        XCTAssertTrue(StorageMonitor.isOutOfSpace(wrapped))
+        XCTAssertFalse(StorageMonitor.isOutOfSpace(AVError(.unknown)))
+        XCTAssertFalse(StorageMonitor.isOutOfSpace(CocoaError(.fileWriteNoPermission)))
+    }
+
     func testInsufficientStorageIsActionableError() {
         let error = ReelMementoError.insufficientStorage(required: 2_000_000_000, available: 100_000_000)
         XCTAssertTrue(error.userMessage.contains("Free up space") || error.userMessage.contains("釋放空間"))
