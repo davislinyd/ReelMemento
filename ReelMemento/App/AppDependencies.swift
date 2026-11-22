@@ -16,6 +16,7 @@ final class AppSettings {
     var strictMode: Bool { didSet { defaults.set(strictMode, forKey: "strictMode") } }
     var preserveFavorite: Bool { didSet { defaults.set(preserveFavorite, forKey: "preserveFavorite") } }
     var preserveAlbums: Bool { didSet { defaults.set(preserveAlbums, forKey: "preserveAlbums") } }
+    var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -26,11 +27,27 @@ final class AppSettings {
         strictMode = defaults.object(forKey: "strictMode") as? Bool ?? d.strictMode
         preserveFavorite = defaults.object(forKey: "preserveFavorite") as? Bool ?? d.preserveFavorite
         preserveAlbums = defaults.object(forKey: "preserveAlbums") as? Bool ?? d.preserveAlbums
+        appearance = defaults.string(forKey: "appearance").flatMap(Appearance.init) ?? .system
     }
 
     var profile: CompressionProfile {
         CompressionProfile(resolution: resolution, codec: codec, quality: quality, strictMode: strictMode,
                            preserveFavorite: preserveFavorite, preserveAlbums: preserveAlbums)
+    }
+}
+
+/// App color scheme chosen in Settings; `.system` follows iOS.
+enum Appearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+
+    var id: String { rawValue }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
     }
 }
 

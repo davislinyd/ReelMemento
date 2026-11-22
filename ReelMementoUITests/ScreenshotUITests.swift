@@ -30,6 +30,7 @@ final class ScreenshotUITests: XCTestCase {
         app.buttons["selectButton"].tap()
         let cells = app.descendants(matching: .any).matching(identifier: "videoCell")
         for i in 0..<min(2, cells.count) { cells.element(boundBy: i).tap() }
+        snap(app, "1b-Library-selected")
         tabs.element(boundBy: 1).tap(); snap(app, "3-Compress")
         let start = app.buttons["startCompression"]
         for _ in 0..<4 where !start.isHittable { app.swipeUp() }
@@ -52,6 +53,15 @@ final class ScreenshotUITests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
         tabs.element(boundBy: 3).tap(); snap(app, "7-Settings")
+
+        // "Deselect All" in the Library clears the selection everywhere.
+        tabs.element(boundBy: 0).tap()
+        let deselect = app.buttons["deselectAll"]
+        XCTAssertTrue(deselect.waitForExistence(timeout: 5))
+        deselect.tap()
+        XCTAssertTrue(deselect.waitForNonExistence(timeout: 5))
+        tabs.element(boundBy: 1).tap()
+        XCTAssertFalse(app.buttons["startCompression"].exists, "the Compress tab still has a selection")
     }
 
     private func snap(_ app: XCUIApplication, _ name: String) {

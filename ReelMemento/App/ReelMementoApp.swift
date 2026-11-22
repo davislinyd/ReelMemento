@@ -10,6 +10,7 @@ struct ReelMementoApp: App {
                 .environment(model)
                 .environment(model.settings)
                 .environment(model.queue)
+                .preferredColorScheme(model.settings.appearance.colorScheme)
                 .task {
                     await model.queue.restore()
                     #if DEBUG

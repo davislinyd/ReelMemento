@@ -19,6 +19,12 @@ struct SettingsView: View {
                 }
                 Text(settings.quality.summary).font(.footnote).foregroundStyle(.secondary)
             }
+            Section("Appearance") {
+                Picker("Appearance", selection: $settings.appearance) {
+                    ForEach(Appearance.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
             Section {
                 Toggle("Strict metadata verification", isOn: $settings.strictMode)
                 Toggle("Keep favorite status", isOn: $settings.preserveFavorite)

@@ -152,6 +152,16 @@ extension QualityLevel {
     }
 }
 
+extension Appearance {
+    var label: LocalizedStringKey {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+}
+
 enum Formatters {
     static func bytes(_ value: Int64?) -> String {
         guard let value else { return String(localized: "Unknown") }

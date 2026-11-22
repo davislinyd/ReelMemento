@@ -109,8 +109,14 @@ struct LibraryView: View {
                     }
                     .accessibilityIdentifier("selectButton")
                 }
+            }
+            // Not a .bottomBar toolbar: on iOS 26 the floating tab bar covers it.
+            .safeAreaInset(edge: .bottom) {
                 if !model.selection.isEmpty {
-                    ToolbarItem(placement: .bottomBar) {
+                    HStack {
+                        Button("Deselect All") { model.selection.removeAll() }
+                            .accessibilityIdentifier("deselectAll")
+                        Spacer()
                         Button {
                             model.selectedTab = .compress
                             isSelecting = false
@@ -119,6 +125,9 @@ struct LibraryView: View {
                         }
                         .buttonStyle(.borderedProminent)
                     }
+                    .padding(.horizontal)
+                    .padding(.vertical, 10)
+                    .background(.bar)
                 }
             }
             .onChange(of: model.revealAssetID, initial: true) { reveal(vm, proxy) }
