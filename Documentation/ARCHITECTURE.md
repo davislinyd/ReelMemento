@@ -24,7 +24,7 @@ persistence and recovery.
 | queued | — | — |
 | fetchingOriginal | `PHImageManager.requestAVAsset` (`.original`) opens the Photos library's **original** file in place — no copy (iCloud download allowed, cancellable); it is then compared byte for byte with the `.video` resource streamed by `PHAssetResourceManager.requestData` | nothing in Photos |
 | readingMetadata | `MetadataReader` snapshot; `FormatInspector` rejects HDR/DV/ProRes/slo-mo/Cinematic/spatial/edited → `unsupported` | nothing |
-| (storage check) | `StorageMonitor.ensureSpace` — output estimate × 2 (work file + Photos copy) + margin | nothing |
+| (storage check) | `StorageMonitor.ensureSpace` — output estimate × 2 (work file + Photos copy) + margin against free space including purgeable; the app's own work file (one output size + margin) against **really free** space, because iOS doesn't purge caches for plain file writes. The work file is deleted right after the Photos save, before Level 2 re-exports the stored copy | nothing |
 | transcoding | AVAssetReader (420v) → VTPixelTransferSession scale → AVAssetWriter `.mov`; audio passthrough (AAC fallback) | temp file deleted |
 | writingMetadata | `writer.metadata` from the `MetadataWriter` plan (every source item gets a decision) | temp file deleted |
 | verifyingFile | Level 1: re-read output, `MetadataValidator.compareFiles`, decode frames (`PlaybackVerifier`); then the output must be strictly smaller than the original | **failed, nothing imported** (`fileVerificationFailed` / `outputNotSmaller`) |

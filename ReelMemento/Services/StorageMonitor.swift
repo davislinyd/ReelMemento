@@ -6,6 +6,14 @@ struct StorageMonitor: Sendable {
     /// Fixed headroom so the system and Photos are never pushed to zero free space.
     static let safetyMargin: Int64 = 200 * 1024 * 1024
 
+    /// Really free space. Purgeable space (e.g. the iCloud Photos cache) is not included: iOS doesn't
+    /// purge it for an app's plain file writes, so those fail with ENOSPC once this runs out.
+    func freeBytes() -> Int64? {
+        let url = URL(fileURLWithPath: NSHomeDirectory())
+        return (try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?.volumeAvailableCapacity.map(Int64.init)
+    }
+
+    /// Free space including purgeable space, for writes that go through the system (Photos).
     func availableBytes() -> Int64? {
         let url = URL(fileURLWithPath: NSHomeDirectory())
         guard let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]) else { return nil }
@@ -36,10 +44,19 @@ struct StorageMonitor: Sendable {
         Int64(duration * Double(bitrate) / 8 * 1.2) + 2 * 1024 * 1024
     }
 
-    func ensureSpace(required: Int64) throws {
-        guard let available = availableBytes() else { return }   // unknown → don't block, encoding will fail safely
-        if available < required {
-            throw ReelMementoError.insufficientStorage(required: required, available: available)
+    /// - Parameters:
+    ///   - required: everything needed from now on, including what Photos stores (`requiredBytes`).
+    ///   - ownWrites: the part this app writes itself into its work dir; it must fit in really free space.
+    func ensureSpace(required: Int64, ownWrites: Int64) throws {
+        // Unknown capacities don't block: encoding would fail safely.
+        if let s = Self.shortfall(required: required, ownWrites: ownWrites, available: availableBytes(), free: freeBytes()) {
+            throw ReelMementoError.insufficientStorage(required: s.required, available: s.available)
         }
+    }
+
+    static func shortfall(required: Int64, ownWrites: Int64, available: Int64?, free: Int64?) -> (required: Int64, available: Int64)? {
+        if let available, available < required { return (required, available) }
+        if let free, free < ownWrites + safetyMargin { return (ownWrites + safetyMargin, free) }
+        return nil
     }
 }

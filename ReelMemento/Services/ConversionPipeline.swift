@@ -71,7 +71,8 @@ struct ConversionPipeline: ConversionPipelineProtocol {
         let sourceBytes = StorageMonitor.sourceDownloadBytes(
             localSize: await library.localOriginalFileSize(for: job.sourceAssetID),
             estimate: StorageMonitor.estimatedSourceBytes(duration: props.duration, longEdge: max(props.pixelWidth, props.pixelHeight)))
-        try storage.ensureSpace(required: StorageMonitor.requiredBytes(sourceDownload: sourceBytes, estimatedOutput: roughOutput))
+        try storage.ensureSpace(required: StorageMonitor.requiredBytes(sourceDownload: sourceBytes, estimatedOutput: roughOutput),
+                                ownWrites: roughOutput)
         let exported = try await loader.openOriginal(assetID: job.sourceAssetID, progress: progress)
         await emit(nil, .sourceFilename(exported.originalFilename))
         try Task.checkCancellation()
@@ -100,8 +101,9 @@ struct ConversionPipeline: ConversionPipelineProtocol {
             let bitrate = VideoTranscoder.targetBitrate(width: Int(target.width), height: Int(target.height),
                                                         fps: v.nominalFrameRate, codec: job.profile.codec,
                                                         quality: job.profile.quality, sourceBitrate: v.estimatedDataRate, hdr: v.isHLG)
-            try storage.ensureSpace(required: StorageMonitor.requiredBytes(
-                sourceDownload: 0, estimatedOutput: StorageMonitor.estimatedOutputBytes(duration: source.durationSeconds, bitrate: bitrate)))
+            let estimatedOutput = StorageMonitor.estimatedOutputBytes(duration: source.durationSeconds, bitrate: bitrate)
+            try storage.ensureSpace(required: StorageMonitor.requiredBytes(sourceDownload: 0, estimatedOutput: estimatedOutput),
+                                    ownWrites: estimatedOutput)
         }
         try Task.checkCancellation()
 
@@ -151,6 +153,9 @@ struct ConversionPipeline: ConversionPipelineProtocol {
         let newID = try await saver.save(fileURL: outputURL, filename: filename,
                                          sourceAssetID: job.sourceAssetID, profile: job.profile)
         await emit(nil, .outputAsset(newID))
+        // Photos holds its own copy now. Dropping ours keeps the app's own files at one output size while
+        // Level 2 re-exports the stored copy into the work dir.
+        try? FileManager.default.removeItem(at: outputURL)
 
         // 7–8. Level-2 verification.
         await emit(.verifyingPhotosAsset, nil)

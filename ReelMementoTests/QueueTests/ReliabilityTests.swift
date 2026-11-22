@@ -56,10 +56,24 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertEqual(StorageMonitor.sourceDownloadBytes(localSize: 700, estimate: 1_000), 0)
     }
 
+    func testOwnWritesNeedReallyFreeSpace() {
+        let m = StorageMonitor.safetyMargin
+        // Enough including purgeable space, enough really free → no shortfall.
+        XCTAssertNil(StorageMonitor.shortfall(required: 5_000, ownWrites: 1_000, available: 9_000 + m, free: 1_000 + m))
+        // Purgeable space doesn't help the app's own writes: real free space decides.
+        let s = StorageMonitor.shortfall(required: 5_000, ownWrites: 1_000, available: 9_000 + m, free: 500)
+        XCTAssertEqual(s?.required, 1_000 + m)
+        XCTAssertEqual(s?.available, 500)
+        // Total need (including Photos' copies) is still checked against the larger capacity.
+        let t = StorageMonitor.shortfall(required: 5_000, ownWrites: 1_000, available: 4_000, free: 4_000)
+        XCTAssertEqual(t?.required, 5_000)
+        XCTAssertEqual(t?.available, 4_000)
+    }
+
     func testInsufficientStorageIsActionableError() {
         let error = ReelMementoError.insufficientStorage(required: 2_000_000_000, available: 100_000_000)
         XCTAssertTrue(error.userMessage.contains("Free up space") || error.userMessage.contains("釋放空間"))
-        XCTAssertThrowsError(try StorageMonitor().ensureSpace(required: Int64.max / 2))
+        XCTAssertThrowsError(try StorageMonitor().ensureSpace(required: Int64.max / 2, ownWrites: 0))
     }
 
     func testFormatInspectorRejectsSpecialFormats() {
