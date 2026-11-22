@@ -33,6 +33,18 @@ struct SettingsView: View {
             } header: {
                 Text("Metadata")
             }
+            Section {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    Link(destination: url) {
+                        Label("Open ReelMemento in iOS Settings", systemImage: "gear")
+                    }
+                    .accessibilityIdentifier("openIOSSettings")
+                }
+            } header: {
+                Text("iOS Settings")
+            } footer: {
+                Text("Change Photos access and language for ReelMemento.")
+            }
             Section("Language") {
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     Link(destination: url) {

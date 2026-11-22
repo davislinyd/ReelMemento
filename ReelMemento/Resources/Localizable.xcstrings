@@ -1140,6 +1140,23 @@
         }
       }
     },
+    "Change Photos access and language for ReelMemento.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Photos access and language for ReelMemento."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可調整 ReelMemento 的「照片」存取權限與語言。"
+          }
+        }
+      }
+    },
     "Change app language in iOS Settings": {
       "extractionState": "manual",
       "localizations": {
@@ -3125,6 +3142,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "僅限「照片」設為限制存取時使用。只會比對 RM_ 測試影片及由它們產生的副本；其他項目（包括測試影片）一律保留。"
+          }
+        }
+      }
+    },
+    "Open ReelMemento in iOS Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open ReelMemento in iOS Settings"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 iOS「設定」中打開 ReelMemento"
           }
         }
       }
@@ -5250,6 +5284,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的原始影片仍在「照片」中，可以在那裡查看；影憶絕不會刪除原始檔。"
+          }
+        }
+      }
+    },
+    "iOS Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS Settings"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS「設定」"
           }
         }
       }

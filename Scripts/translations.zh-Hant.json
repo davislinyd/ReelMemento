@@ -66,6 +66,7 @@
   "Capture date": "拍攝日期",
   "Capture date and time, and the recorded time zone offset": "拍攝日期與時間，以及記錄的時區偏移",
   "Captured %@. When Photos sorts by date captured, the copy is next to the original.": "拍攝於 %@。「照片」依拍攝日期排序時，副本就在原片旁邊。",
+  "Change Photos access and language for ReelMemento.": "可調整 ReelMemento 的「照片」存取權限與語言。",
   "Change app language in iOS Settings": "在 iOS「設定」中更改 App 語言",
   "Change the defaults in Settings.": "可在「設定」中變更預設值。",
   "Check your network connection and try again.": "請檢查網路連線後再試一次。",
@@ -184,6 +185,7 @@
   "On": "開啟",
   "On this iPhone, one video at a time": "在這部 iPhone 上，一次處理一部影片",
   "Only with Limited Photos access. Matches RM_ test videos and the copies made from them; everything else, including the test clip, is kept.": "僅限「照片」設為限制存取時使用。只會比對 RM_ 測試影片及由它們產生的副本；其他項目（包括測試影片）一律保留。",
+  "Open ReelMemento in iOS Settings": "在 iOS「設定」中打開 ReelMemento",
   "Open Settings": "打開「設定」",
   "Orientation": "方向",
   "Orientation, duration, resolution, codec, audio and playback": "方向、長度、解析度、編碼格式、音訊與播放",
@@ -308,5 +310,6 @@
   "Writing metadata": "寫入 metadata",
   "You can switch to other apps while compressing. If iOS stops the work, the current video restarts safely and the rest wait until you tap Resume.": "壓縮時可以切換到其他 App。如果 iOS 停止了工作，目前的影片會安全地重新開始，其餘影片會等你點「繼續」。",
   "You've allowed access to selected videos only.": "你只允許存取選取的影片。",
-  "Your original video is still in Photos. You can review it there; ReelMemento never deletes originals.": "你的原始影片仍在「照片」中，可以在那裡查看；影憶絕不會刪除原始檔。"
+  "Your original video is still in Photos. You can review it there; ReelMemento never deletes originals.": "你的原始影片仍在「照片」中，可以在那裡查看；影憶絕不會刪除原始檔。",
+  "iOS Settings": "iOS「設定」"
 }

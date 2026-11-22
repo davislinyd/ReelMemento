@@ -64,6 +64,24 @@ final class ScreenshotUITests: XCTestCase {
         XCTAssertFalse(app.buttons["startCompression"].exists, "the Compress tab still has a selection")
     }
 
+    /// The Settings link opens the iOS Settings app.
+    func testOpenIOSSettings() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-RMFixtureMode", "YES"]
+        app.launch()
+        let tabs = app.tabBars.buttons
+        XCTAssertTrue(tabs.element(boundBy: 3).waitForExistence(timeout: 10))
+        tabs.element(boundBy: 3).tap()
+        // Form rows below the fold are created lazily.
+        let link = app.descendants(matching: .any).matching(identifier: "openIOSSettings").firstMatch
+        for _ in 0..<5 where !link.isHittable { app.swipeUp() }
+        XCTAssertTrue(link.isHittable)
+        link.tap()
+        let settingsApp = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        XCTAssertTrue(settingsApp.wait(for: .runningForeground, timeout: 10))
+        snap(settingsApp, "8-iOS-Settings")
+    }
+
     private func snap(_ app: XCUIApplication, _ name: String) {
         let a = XCTAttachment(screenshot: app.screenshot())
         a.name = name
