@@ -42,6 +42,13 @@
   Library" scrolls to the compressed copy in ReelMemento's own Library (resetting filters that hide
   it) and the Activity row shows its capture date, which equals the original's. In fixture mode the
   Library lists only the source fixtures, so the copy is reported as not found.
+- **Original deleted or not.** A copy's original counts as deleted when PhotoKit no longer returns
+  it (this includes videos in Recently Deleted; hidden videos count as present). With Limited
+  access a missing original may just be unselected, so it is shown as "can't check" instead.
+  Links use local identifiers, which are only stable on the same device; after restoring to another
+  device the links may not match. Copies made before version 0.2.11 whose jobs were already cleared
+  are recognized only by their `…_RM<resolution>.MOV` name, and their original is shown as unknown.
+  In fixture mode the Library lists only the source fixtures, so no copy badges appear.
 - **Resource usage** during compression covers this app only: CPU as a share of all cores and the
   memory footprint as a share of the device's RAM. GPU usage is not shown: iOS has no public API for
   it, and encoding runs on the hardware media engine rather than the GPU.

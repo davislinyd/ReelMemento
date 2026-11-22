@@ -22,7 +22,7 @@ struct LibraryView: View {
         .onAppear {
             if viewModel == nil {
                 viewModel = LibraryViewModel(library: model.library, sizeIndex: model.sizeIndex,
-                                             fixtureGuard: model.fixtureGuard)
+                                             copyIndex: model.copyIndex, fixtureGuard: model.fixtureGuard)
             }
             viewModel?.onAppear()
         }
@@ -140,7 +140,8 @@ struct LibraryView: View {
     @ViewBuilder
     private func cell(_ asset: VideoAsset, selected: Bool) -> some View {
         let size = model.sizeIndex.sizes[asset.id]
-        let thumb = VideoThumbnailCell(asset: asset, size: size, selected: selected)
+        let thumb = VideoThumbnailCell(asset: asset, size: size, copyStatus: model.copyIndex.status[asset.id],
+                                       selected: selected)
         Group {
             if isSelecting {
                 Button {
@@ -234,6 +235,12 @@ struct LibraryFilterSheet: View {
                         Text("1080p").tag(LibraryFilter.fullHD)
                         Text("720p and lower").tag(LibraryFilter.hdOrLower)
                     }
+                    Picker("Compressed copies", selection: $query.copies) {
+                        Text("Any video").tag(LibraryCopyFilter.any)
+                        Text("All compressed copies").tag(LibraryCopyFilter.allCopies)
+                        Text("Original still in Photos").tag(LibraryCopyFilter.originalPresent)
+                        Text("Original deleted").tag(LibraryCopyFilter.originalDeleted)
+                    }
                 } header: {
                     Text("Filters")
                 } footer: {
@@ -257,6 +264,7 @@ struct LibraryFilterSheet: View {
 struct VideoThumbnailCell: View {
     let asset: VideoAsset
     let size: VideoSizeInfo?
+    let copyStatus: CopyStatus?
     let selected: Bool
     @State private var image: UIImage?
 
@@ -282,6 +290,9 @@ struct VideoThumbnailCell: View {
                 .padding(4)
                 .background(.black.opacity(0.45))
             }
+            .overlay(alignment: .topLeading) {
+                if let copyStatus { CopyBadge(status: copyStatus).padding(4) }
+            }
             .overlay(alignment: .topTrailing) {
                 if selected {
                     Image(systemName: "checkmark.circle.fill")
@@ -290,6 +301,7 @@ struct VideoThumbnailCell: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityText)
+            .accessibilityValue(copyStatus?.label ?? "")
             .accessibilityIdentifier("videoCell")
             .task(id: asset.id) { image = await ThumbnailLoader.shared.thumbnail(for: asset.id, side: 220) }
     }
@@ -300,6 +312,42 @@ struct VideoThumbnailCell: View {
             return Text("Video, \(asset.resolutionClass.label), \(Formatters.duration(asset.duration)), \(date)")
         }
         return Text("Video, \(asset.resolutionClass.label), \(size), \(Formatters.duration(asset.duration)), \(date)")
+    }
+}
+
+/// Thumbnail badge: every state has its own symbol, not just a color.
+struct CopyBadge: View {
+    let status: CopyStatus
+
+    var body: some View {
+        HStack(spacing: 2) {
+            switch status {
+            case .hasCopy:
+                Image(systemName: "doc.on.doc")
+            case .copy(let original):
+                Image(systemName: "arrow.down.right.and.arrow.up.left")
+                switch original {
+                case .present: Image(systemName: "checkmark")
+                case .deleted: Image(systemName: "trash").foregroundStyle(.orange)
+                case .unknown: Image(systemName: "questionmark")
+                }
+            }
+        }
+        .font(.caption2.bold())
+        .foregroundStyle(.white)
+        .padding(4)
+        .background(.black.opacity(0.45), in: Capsule())
+    }
+}
+
+extension CopyStatus {
+    var label: String {
+        switch self {
+        case .hasCopy: String(localized: "Has a compressed copy")
+        case .copy(.present): String(localized: "Compressed copy, original in Photos")
+        case .copy(.deleted): String(localized: "Compressed copy, original deleted")
+        case .copy(.unknown): String(localized: "Compressed copy, original unknown")
+        }
     }
 }
 

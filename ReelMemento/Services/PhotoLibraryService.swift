@@ -47,6 +47,19 @@ struct PhotoLibraryService: Sendable {
         PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject
     }
 
+    /// Identifiers among `ids` that still exist and are visible to the app. Hidden assets count as
+    /// existing; assets in Recently Deleted do not.
+    func existingIdentifiers(_ ids: [String]) -> Set<String> {
+        guard !ids.isEmpty else { return [] }
+        let options = PHFetchOptions()
+        options.includeHiddenAssets = true
+        var found: Set<String> = []
+        PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options).enumerateObjects { asset, _, _ in
+            found.insert(asset.localIdentifier)
+        }
+        return found
+    }
+
     /// Photos-library properties (domain A) for one asset.
     func photosProperties(for identifier: String) -> PhotosProperties? {
         guard let asset = asset(for: identifier) else { return nil }

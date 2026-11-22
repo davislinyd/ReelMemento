@@ -74,6 +74,24 @@ final class LibraryQueryTests: XCTestCase {
         XCTAssertEqual(Set(ids(q.apply(to: assets, sizes: [:], now: now, calendar: calendar))), ["first", "last"])
     }
 
+    func testCompressedCopyFilter() {
+        let assets = [video("present", daysAgo: 1), video("deleted", daysAgo: 2), video("unknown", daysAgo: 3),
+                      video("original", daysAgo: 4), video("plain", daysAgo: 5)]
+        let status: [String: CopyStatus] = ["present": .copy(.present), "deleted": .copy(.deleted),
+                                            "unknown": .copy(.unknown), "original": .hasCopy]
+        var q = LibraryQuery()
+        XCTAssertFalse(q.isFiltering)
+        XCTAssertEqual(q.apply(to: assets, sizes: [:], copyStatus: status, now: now, calendar: calendar).count, 5)
+        q.copies = .allCopies
+        XCTAssertTrue(q.isFiltering)
+        XCTAssertEqual(ids(q.apply(to: assets, sizes: [:], copyStatus: status, now: now, calendar: calendar)),
+                       ["present", "deleted", "unknown"])
+        q.copies = .originalPresent
+        XCTAssertEqual(ids(q.apply(to: assets, sizes: [:], copyStatus: status, now: now, calendar: calendar)), ["present"])
+        q.copies = .originalDeleted
+        XCTAssertEqual(ids(q.apply(to: assets, sizes: [:], copyStatus: status, now: now, calendar: calendar)), ["deleted"])
+    }
+
     func testSorting() {
         let assets = [video("a", daysAgo: 3), video("b", daysAgo: 1), video("c", daysAgo: 2), video("d", daysAgo: nil)]
         let sizes = ["a": size(500), "b": size(100), "c": size(900)]

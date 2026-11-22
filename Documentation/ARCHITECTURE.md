@@ -10,7 +10,7 @@ Models/         CompressionProfile, ConversionState/Job, MetadataSnapshot, Verif
 Services/       PhotoLibraryService, AssetResourceLoader, MetadataReader/Writer/Validator/Normalizer,
                 MetadataPreservationPolicy, FormatInspector, VideoTranscoder, PlaybackVerifier,
                 VideoSaveService, StorageMonitor, ConversionPipeline, ConversionQueue, JobStore,
-                ResourceUsage
+                CopyIndex, ResourceUsage
 Utilities/      VideoGeometry, FourCC, file helpers, locks, display formatting
 ```
 
@@ -54,6 +54,14 @@ new natural size, so orientation metadata and display size stay consistent.
 - job with `savingStartedAt` but no `outputAssetID` → the import may or may not have happened:
   marked failed with `possibleDuplicateImport`; retry requires confirmation and shows candidates
   (`VideoSaveService.duplicateCandidates`).
+
+`CopyIndex` keeps the link from each verified copy to its original in
+`Application Support/copy_records.json` (written when a job completes; jobs already in `jobs.json`
+are imported on launch). It is separate from the job list, so "Clear Finished" does not lose it.
+On every Library reload it checks which originals still exist (`existingIdentifiers`, hidden assets
+included) and marks copies "original in Photos / deleted / unknown" and originals "has a copy".
+Videos named like outputs (`VideoSaveService.isOutputFilename`) without a record are marked as
+copies with an unknown original; filenames are read off the main actor, once per launch.
 
 On iOS 26+ each queue run submits a `BGContinuedProcessingTask` (identifier
 `com.reelmemento.app.conversion.<UUID>`, strategy `.fail`), so the iCloud download and the transcode

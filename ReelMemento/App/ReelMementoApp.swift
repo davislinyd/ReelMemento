@@ -13,6 +13,8 @@ struct ReelMementoApp: App {
                 .preferredColorScheme(model.settings.appearance.colorScheme)
                 .task {
                     await model.queue.restore()
+                    // Links from jobs finished before copy records existed.
+                    model.queue.jobs.forEach(model.copyIndex.record)
                     #if DEBUG
                     await FixtureHarness.shared.handleLaunch(model: model)
                     #endif

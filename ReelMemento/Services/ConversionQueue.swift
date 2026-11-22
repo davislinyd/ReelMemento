@@ -303,6 +303,7 @@ final class ConversionQueue {
         jobs[i].stageProgress = state.isTerminal ? 1 : 0
         jobs[i].updatedAt = Date()
         reportProgress()
+        if state == .completedVerified || state == .completedWithWarnings { lifecycle.jobCompleted(jobs[i]) }
         // Terminal: working files are no longer needed for recovery (re-verification uses Photos).
         FileManager.default.removeWorkDirectory(for: jobID)
     }
@@ -331,5 +332,7 @@ struct QueueLifecycle {
     var processingStopped: () -> Void
     /// Overall progress 0…1 of the current run, finished job count, total job count.
     var progressChanged: (Double, Int, Int) -> Void = { _, _, _ in }
+    /// A job finished with a verified copy in Photos.
+    var jobCompleted: (ConversionJob) -> Void = { _ in }
     static let none = QueueLifecycle(processingStarted: {}, processingStopped: {})
 }

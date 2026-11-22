@@ -31,6 +31,20 @@ enum LibrarySizeFilter: String, CaseIterable, Identifiable {
     }
 }
 
+enum LibraryCopyFilter: String, CaseIterable, Identifiable {
+    case any, allCopies, originalPresent, originalDeleted
+    var id: String { rawValue }
+
+    func matches(_ status: CopyStatus?) -> Bool {
+        switch self {
+        case .any: true
+        case .allCopies: if case .copy = status { true } else { false }
+        case .originalPresent: status == .copy(.present)
+        case .originalDeleted: status == .copy(.deleted)
+        }
+    }
+}
+
 /// Sort and filter conditions of the Library. All filters apply together.
 struct LibraryQuery: Equatable {
     var sort: LibrarySort = .newest
@@ -39,11 +53,12 @@ struct LibraryQuery: Equatable {
     var customEnd = Date.now
     var size: LibrarySizeFilter = .any
     var resolution: LibraryFilter = .all
+    var copies: LibraryCopyFilter = .any
 
-    var isFiltering: Bool { dateRange != .all || size != .any || resolution != .all }
+    var isFiltering: Bool { dateRange != .all || size != .any || resolution != .all || copies != .any }
 
     /// Videos whose size is not known yet are left out while a size filter is active.
-    func apply(to assets: [VideoAsset], sizes: [String: VideoSizeInfo], now: Date = .now,
+    func apply(to assets: [VideoAsset], sizes: [String: VideoSizeInfo], copyStatus: [String: CopyStatus] = [:], now: Date = .now,
                calendar: Calendar = .current) -> [VideoAsset] {
         let dates = dateInterval(now: now, calendar: calendar)
         let filtered = assets.filter { asset in
@@ -54,6 +69,7 @@ struct LibraryQuery: Equatable {
             if let minimum = size.minimumBytes {
                 guard let bytes = sizes[asset.id]?.bytes, bytes >= minimum else { return false }
             }
+            guard copies.matches(copyStatus[asset.id]) else { return false }
             switch resolution {
             case .all: return true
             case .uhd4K: return asset.resolutionClass == .uhd4K
@@ -111,17 +127,19 @@ final class LibraryViewModel {
 
     @ObservationIgnored private let library: PhotoLibraryService
     @ObservationIgnored let sizeIndex: VideoSizeIndex
+    @ObservationIgnored private let copyIndex: CopyIndex
     @ObservationIgnored private let fixtureGuard: FixtureGuard
     @ObservationIgnored private var observer: LibraryChangeObserver?
 
-    init(library: PhotoLibraryService, sizeIndex: VideoSizeIndex, fixtureGuard: FixtureGuard) {
+    init(library: PhotoLibraryService, sizeIndex: VideoSizeIndex, copyIndex: CopyIndex, fixtureGuard: FixtureGuard) {
         self.library = library
         self.sizeIndex = sizeIndex
+        self.copyIndex = copyIndex
         self.fixtureGuard = fixtureGuard
         self.authorization = library.authorizationStatus()
     }
 
-    var visibleAssets: [VideoAsset] { query.apply(to: assets, sizes: sizeIndex.sizes) }
+    var visibleAssets: [VideoAsset] { query.apply(to: assets, sizes: sizeIndex.sizes, copyStatus: copyIndex.status) }
 
     var large4KCount: Int { assets.filter { $0.resolutionClass == .uhd4K }.count }
 
@@ -145,6 +163,7 @@ final class LibraryViewModel {
         let restrict = fixtureGuard.enabled ? fixtureGuard.allowedIdentifiers : nil
         assets = library.fetchVideos(restrictTo: restrict)
         sizeIndex.refresh(assets)
+        copyIndex.refresh(assets, limited: authorization == .limited)
     }
 }
 

@@ -63,6 +63,7 @@ final class AppModel {
     let library: PhotoLibraryService
     let sizeIndex: VideoSizeIndex
     let queue: ConversionQueue
+    let copyIndex: CopyIndex
     var selectedTab: AppTab = .library
     /// Library navigation, cleared to return to the grid when an asset is revealed.
     var libraryPath: [VideoAsset] = []
@@ -92,6 +93,8 @@ final class AppModel {
         self.sizeIndex = VideoSizeIndex(library: library, cacheURL: PhotoLibraryService.simulatesICloudOnly
                                         ? nil : VideoSizeIndex.defaultCacheURL)
         self.fixtureGuard = fixtureGuard
+        let copyIndex = CopyIndex(library: library)
+        self.copyIndex = copyIndex
         #if DEBUG
         // Load the allow-list before any view queries the library.
         if fixtureGuard.enabled { FixtureHarness.shared.loadManifest(into: fixtureGuard) }
@@ -114,7 +117,8 @@ final class AppModel {
                 progressChanged: { fraction, finished, total in
                     backgroundTask.update(fraction: fraction,
                                           subtitle: String(localized: "Video \(min(finished + 1, total)) of \(total)"))
-                }))
+                },
+                jobCompleted: { copyIndex.record($0) }))
         self.queue = queue
         backgroundTask.onExpiration = { [weak queue] in queue?.handleBackgroundExpiration() }
     }

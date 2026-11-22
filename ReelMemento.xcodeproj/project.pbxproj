@@ -55,6 +55,7 @@
 		C8864436942E9FC7055DB8FC /* AppDependencies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49529C670337AAD159B46CEE /* AppDependencies.swift */; };
 		C88DE43553A7112EDDA50D2A /* FormatInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15EBAEFF0C5F6821A34D47C /* FormatInspector.swift */; };
 		D346DE7A98FF5CF1CD61B747 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EC23409DFC75233BD8275F0 /* LibraryView.swift */; };
+		D3C67C430C91FE095E586A91 /* CopyIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04BC4480C6A5B58E11F98BC0 /* CopyIndex.swift */; };
 		D5F55AA8E863A8CDF887C325 /* ConversionState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8365714EC0335D041F672A8E /* ConversionState.swift */; };
 		DBCBC3C9204558E38D89705F /* ResourceUsageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4456004F516F5BF07E7A917F /* ResourceUsageTests.swift */; };
 		E2D99B8330DE7037ABC89BE0 /* DolbyVisionRPU.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDD41CA87D3926AA0E99C481 /* DolbyVisionRPU.swift */; };
@@ -68,6 +69,7 @@
 		F70585C616E08F5AE6F30EC8 /* PhotoLibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A551BA8DC83729F1B25C9E96 /* PhotoLibraryService.swift */; };
 		F8C197130F58A7B6FB7CC992 /* FileManagerExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = D01C043EF562FD1743F489F7 /* FileManagerExtensions.swift */; };
 		FDDFCB4F481E68FFD8C2E003 /* ReelMementoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35F7114BD7F67270A63F26EC /* ReelMementoApp.swift */; };
+		FFDFB496B50F08F4F012A86D /* CopyIndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE9BA0D1D6C6197AA04D160C /* CopyIndexTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -88,6 +90,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		04BC4480C6A5B58E11F98BC0 /* CopyIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CopyIndex.swift; sourceTree = "<group>"; };
 		09009F9146F841498E9297B2 /* ReelMementoTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ReelMementoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		0B5A2A40D1BB6929A824BBEC /* CompressionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompressionView.swift; sourceTree = "<group>"; };
 		0DBF257B667F12ACD4D119AB /* VideoPreviewCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPreviewCard.swift; sourceTree = "<group>"; };
@@ -133,6 +136,7 @@
 		A551BA8DC83729F1B25C9E96 /* PhotoLibraryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibraryService.swift; sourceTree = "<group>"; };
 		A9027EAEFFD2955B92574F7F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		ADA940C9E8331F60DDF9C6B5 /* ResourceUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceUsage.swift; sourceTree = "<group>"; };
+		AE9BA0D1D6C6197AA04D160C /* CopyIndexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CopyIndexTests.swift; sourceTree = "<group>"; };
 		B27F2D35EF5115B214D4B10C /* LuminanceProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LuminanceProbe.swift; sourceTree = "<group>"; };
 		B74A6C564AE10EB36420D824 /* VerificationReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerificationReportView.swift; sourceTree = "<group>"; };
 		BABB51D65A070ECD4C11CEDC /* ReelMementoError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReelMementoError.swift; sourceTree = "<group>"; };
@@ -247,6 +251,7 @@
 		5BE1B2CE1A657C38807AACF0 /* LibraryTests */ = {
 			isa = PBXGroup;
 			children = (
+				AE9BA0D1D6C6197AA04D160C /* CopyIndexTests.swift */,
 				92E13B3DFB853249FF065BEE /* LibraryQueryTests.swift */,
 			);
 			path = LibraryTests;
@@ -351,6 +356,7 @@
 				D4EEC37BEFA819CE9087DBF4 /* AssetResourceLoader.swift */,
 				5EDEEB42826D8DA6F850E129 /* ConversionPipeline.swift */,
 				4FD2ABA5E72F581A00E06366 /* ConversionQueue.swift */,
+				04BC4480C6A5B58E11F98BC0 /* CopyIndex.swift */,
 				EDD41CA87D3926AA0E99C481 /* DolbyVisionRPU.swift */,
 				D15EBAEFF0C5F6821A34D47C /* FormatInspector.swift */,
 				1E51C6C825DFF6599930A200 /* JobStore.swift */,
@@ -564,6 +570,7 @@
 				75DE909EE736FAFC2F5AA326 /* ConversionPipeline.swift in Sources */,
 				95F9AA75982914554CB8D17F /* ConversionQueue.swift in Sources */,
 				D5F55AA8E863A8CDF887C325 /* ConversionState.swift in Sources */,
+				D3C67C430C91FE095E586A91 /* CopyIndex.swift in Sources */,
 				2C14C981F65FBDC77B02E2B0 /* DisplayFormatting.swift in Sources */,
 				E2D99B8330DE7037ABC89BE0 /* DolbyVisionRPU.swift in Sources */,
 				F8C197130F58A7B6FB7CC992 /* FileManagerExtensions.swift in Sources */,
@@ -607,6 +614,7 @@
 			files = (
 				E5875177AE2CE11847D2D9AA /* AppSettingsTests.swift in Sources */,
 				0BCF0EBFEE4C77426A2A3840 /* ConversionQueueTests.swift in Sources */,
+				FFDFB496B50F08F4F012A86D /* CopyIndexTests.swift in Sources */,
 				0415196924720E83CDBFE69D /* GeometryAndReportTests.swift in Sources */,
 				85854641B7503F203E42A6B1 /* LibraryQueryTests.swift in Sources */,
 				40685A9D7FE15BED6FB0FADD /* MetadataNormalizerTests.swift in Sources */,
@@ -656,14 +664,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ReelMemento/Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.10;
+				MARKETING_VERSION = 0.2.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.reelmemento.app;
 				PRODUCT_NAME = ReelMemento;
 				SDKROOT = iphoneos;
@@ -841,14 +849,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ReelMemento/Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.10;
+				MARKETING_VERSION = 0.2.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.reelmemento.app;
 				PRODUCT_NAME = ReelMemento;
 				SDKROOT = iphoneos;

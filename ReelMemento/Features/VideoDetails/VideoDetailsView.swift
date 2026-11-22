@@ -63,6 +63,9 @@ struct VideoDetailsView: View {
                     Text("This video will be skipped if you try to compress it.")
                 }
             }
+            if let status = model.copyIndex.status[asset.id] {
+                copySection(status)
+            }
             Section("Media Information") {
                 row("Filename", viewModel?.resourceInfo?.filename ?? asset.id)
                 switch viewModel?.file {
@@ -130,6 +133,54 @@ struct VideoDetailsView: View {
             let vm = VideoDetailsViewModel(assetID: asset.id, library: model.library)
             viewModel = vm
             await vm.load()
+        }
+    }
+
+    @ViewBuilder
+    private func copySection(_ status: CopyStatus) -> some View {
+        switch status {
+        case .copy(let original):
+            let record = model.copyIndex.records[asset.id]
+            Section {
+                if let record {
+                    row("Original filename", record.sourceFilename ?? String(localized: "Not recorded"))
+                    row("Compressed on", record.completedAt.formatted(date: .long, time: .shortened))
+                }
+                row("Original video", Self.describe(original))
+                if original == .present, let record {
+                    Button("Show Original", systemImage: "photo.on.rectangle") { model.showInLibrary(record.sourceAssetID) }
+                }
+            } header: {
+                Text("Compressed Copy")
+            } footer: {
+                switch original {
+                case .present: EmptyView()
+                case .deleted: Text("Deleted videos stay in the Recently Deleted album in Photos for up to 30 days.")
+                case .unknown:
+                    if record == nil {
+                        Text("This video is named like a ReelMemento copy, but there is no record of which video it was made from.")
+                    } else {
+                        Text("With access to selected videos only, ReelMemento can't tell whether the original was deleted or isn't selected.")
+                    }
+                }
+            }
+        case .hasCopy:
+            Section("Compressed Copies") {
+                ForEach(model.copyIndex.copies(of: asset.id), id: \.outputAssetID) { record in
+                    Button { model.showInLibrary(record.outputAssetID) } label: {
+                        LabeledContent("Show Compressed Copy",
+                                       value: record.completedAt.formatted(date: .abbreviated, time: .shortened))
+                    }
+                }
+            }
+        }
+    }
+
+    private static func describe(_ original: OriginalState) -> String {
+        switch original {
+        case .present: String(localized: "Still in Photos")
+        case .deleted: String(localized: "Deleted")
+        case .unknown: String(localized: "Can't check")
         }
     }
 

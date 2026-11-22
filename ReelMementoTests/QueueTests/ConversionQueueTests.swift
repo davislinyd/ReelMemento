@@ -193,6 +193,23 @@ final class ConversionQueueTests: XCTestCase {
         XCTAssertTrue(reported.allSatisfy { $0.2 == 2 })
     }
 
+    func testOnlyVerifiedJobsReportCompletion() async {
+        var completed: [String] = []
+        var lifecycle = QueueLifecycle.none
+        lifecycle.jobCompleted = { completed.append($0.sourceAssetID + ":" + ($0.outputAssetID ?? "-")) }
+        let queue = ConversionQueue(pipeline: FakePipeline(mode: .success), store: MemoryStore(), lifecycle: lifecycle)
+        queue.enqueue(assetIDs: ["A"], profile: .default)
+        await waitUntil(queue) { queue.jobs.first?.state.isTerminal == true }
+        XCTAssertEqual(completed, ["A:NEW-ASSET"])
+
+        completed = []
+        let failing = ConversionQueue(pipeline: FakePipeline(mode: .fail), store: MemoryStore(), lifecycle: lifecycle)
+        failing.enqueue(assetIDs: ["B"], profile: .default)
+        await waitUntil(failing) { failing.jobs.first?.state.isTerminal == true }
+        XCTAssertEqual(failing.jobs.first?.state, .failed)
+        XCTAssertTrue(completed.isEmpty)
+    }
+
     func testRecoveryRestartsJobInterruptedBeforeSave() async {
         var job = ConversionJob(sourceAssetID: "A", sourceFilename: nil, profile: .default)
         job.state = .transcoding
