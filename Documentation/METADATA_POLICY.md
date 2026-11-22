@@ -20,7 +20,7 @@ otherwise **completedWithWarnings** (after import) or **failed** (before import)
 
 1. **file** — original file → compressed file, before anything is imported.
 2. **photosAsset** — original PHAsset → new PHAsset (creation date, location, favorite, albums, type).
-3. **importedFile** — original file → the resource Photos actually stored (re-exported and re-read).
+3. **importedFile** — original file → the resource Photos actually stored (read in place and re-read).
 
 ## Fields
 

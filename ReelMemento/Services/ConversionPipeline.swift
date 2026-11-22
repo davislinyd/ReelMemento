@@ -51,8 +51,7 @@ struct ConversionPipeline: ConversionPipelineProtocol {
             // Without network: an original offloaded to iCloud again only skips the source comparisons.
             let sourceURL = try? await loader.openOriginal(assetID: job.sourceAssetID, allowNetwork: false) { _ in }.fileURL
             return await verifyPhotosAsset(job: job, outputID: outputID, report: report, expectation: expectation,
-                                           decisions: job.writeDecisions ?? [], policy: policy, workDir: workDir,
-                                           sourceURL: sourceURL)
+                                           decisions: job.writeDecisions ?? [], policy: policy, sourceURL: sourceURL)
         }
 
         // 1. Fetch original
@@ -153,22 +152,20 @@ struct ConversionPipeline: ConversionPipelineProtocol {
         let newID = try await saver.save(fileURL: outputURL, filename: filename,
                                          sourceAssetID: job.sourceAssetID, profile: job.profile)
         await emit(nil, .outputAsset(newID))
-        // Photos holds its own copy now. Dropping ours keeps the app's own files at one output size while
-        // Level 2 re-exports the stored copy into the work dir.
+        // Photos holds its own copy now; Level 2 reads that one in place.
         try? FileManager.default.removeItem(at: outputURL)
 
         // 7–8. Level-2 verification.
         await emit(.verifyingPhotosAsset, nil)
         return await verifyPhotosAsset(job: job, outputID: newID, report: report, expectation: result.expectation,
-                                       decisions: result.writeDecisions, policy: policy, workDir: workDir,
-                                       sourceURL: exported.fileURL)
+                                       decisions: result.writeDecisions, policy: policy, sourceURL: exported.fileURL)
     }
 
     /// Re-fetches the new asset and compares it with the original asset, then re-reads the file
     /// Photos actually stored and compares it with the original file.
     private func verifyPhotosAsset(job: ConversionJob, outputID: String, report: MetadataVerificationReport,
                                    expectation: MetadataValidator.Expectation, decisions: [MetadataWriteDecision],
-                                   policy: MetadataPreservationPolicy, workDir: URL, sourceURL: URL?) async -> PipelineOutcome {
+                                   policy: MetadataPreservationPolicy, sourceURL: URL?) async -> PipelineOutcome {
         var report = report
         let validator = MetadataValidator(policy: policy)
         var rows = report.results.filter { $0.level == .file }
@@ -182,7 +179,9 @@ struct ConversionPipeline: ConversionPipelineProtocol {
         rows += validator.comparePhotos(source: sourceProps, output: newProps, expectation: expectation, profile: job.profile)
 
         do {
-            let importedURL = try await loader.exportImportedResource(assetID: outputID, to: workDir)
+            // Read in place (proven byte-identical to the stored resource), so Level 2 writes nothing and
+            // can't run out of space. The file belongs to Photos: never modified or removed.
+            let importedURL = try await loader.openOriginal(assetID: outputID) { _ in }.fileURL
             let imported = try await reader.read(fileURL: importedURL)
             var rpu: DolbyVisionRPU.Comparison?
             if let sourceURL { rpu = try? await Self.compareRPU(source: sourceURL, sourceInfo: report.source, output: importedURL) }
@@ -193,7 +192,6 @@ struct ConversionPipeline: ConversionPipelineProtocol {
             if let sourceURL {
                 rows.append(await luminance.compare(source: sourceURL, output: importedURL, level: .importedFile, policy: policy))
             }
-            try? FileManager.default.removeItem(at: importedURL)
         } catch {
             rows.append(.init(level: .importedFile, field: .playback, key: nil, required: true, status: .unverifiable,
                               original: nil, converted: nil, detail: "Imported file could not be read back: \(error.localizedDescription)"))

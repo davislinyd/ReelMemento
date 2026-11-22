@@ -40,20 +40,6 @@ struct AssetResourceLoader: Sendable {
                             uniformTypeIdentifier: resource.uniformTypeIdentifier)
     }
 
-    /// Exports the video resource of a newly created asset for Level-2 file verification.
-    func exportImportedResource(assetID: String, to directory: URL) async throws -> URL {
-        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetID], options: nil).firstObject,
-              let resource = PHAssetResource.assetResources(for: asset).first(where: { $0.type == .video }) else {
-            throw ReelMementoError.photosVerificationFailed("imported asset has no video resource")
-        }
-        let url = directory.appendingPathComponent("imported.mov")
-        try? FileManager.default.removeItem(at: url)
-        let options = PHAssetResourceRequestOptions()
-        options.isNetworkAccessAllowed = true
-        try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: options)
-        return url
-    }
-
     // PhotoKit calls back on its own queues: these helpers must stay nonisolated.
 
     private nonisolated static func requestOriginalURL(asset: PHAsset, allowNetwork: Bool,
