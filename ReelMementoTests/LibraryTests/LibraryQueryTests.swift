@@ -145,6 +145,19 @@ final class LibraryQueryTests: XCTestCase {
         XCTAssertEqual(VideoSizeIndex.loadCache(url), [:])
     }
 
+    @MainActor
+    func testRecordedRealSizeReplacesEstimateAndPersists() throws {
+        let url = try makeTemporaryDirectory().appendingPathComponent("video_sizes.json")
+        let modified = Date(timeIntervalSince1970: 7)
+        VideoSizeIndex.saveCache(["a": VideoSizeInfo(bytes: 42, isEstimate: true, modificationDate: modified)], to: url)
+        let index = VideoSizeIndex(library: PhotoLibraryService(), cacheURL: url)
+        index.recordMeasured(100, for: "a")
+        index.recordMeasured(5, for: "unknown")
+        let expected = ["a": VideoSizeInfo(bytes: 100, isEstimate: false, modificationDate: modified)]
+        XCTAssertEqual(index.sizes, expected)
+        XCTAssertEqual(VideoSizeIndex.loadCache(url), expected)
+    }
+
     func testEstimatedSizeIsMarked() {
         XCTAssertEqual(Formatters.size(size(1_000_000_000, estimate: true))?.first, "≈")
         XCTAssertNotEqual(Formatters.size(size(1_000_000_000))?.first, "≈")

@@ -90,8 +90,9 @@ final class AppModel {
         self.settings = settings
         self.library = library
         // A simulated iCloud-only run must neither read nor overwrite real measured sizes.
-        self.sizeIndex = VideoSizeIndex(library: library, cacheURL: PhotoLibraryService.simulatesICloudOnly
-                                        ? nil : VideoSizeIndex.defaultCacheURL)
+        let sizeIndex = VideoSizeIndex(library: library, cacheURL: PhotoLibraryService.simulatesICloudOnly
+                                       ? nil : VideoSizeIndex.defaultCacheURL)
+        self.sizeIndex = sizeIndex
         self.fixtureGuard = fixtureGuard
         let copyIndex = CopyIndex(library: library)
         self.copyIndex = copyIndex
@@ -118,7 +119,10 @@ final class AppModel {
                     backgroundTask.update(fraction: fraction,
                                           subtitle: String(localized: "Video \(min(finished + 1, total)) of \(total)"))
                 },
-                jobCompleted: { copyIndex.record($0) }))
+                jobCompleted: { job in
+                    copyIndex.record(job)
+                    if let bytes = job.report?.originalFileSize { sizeIndex.recordMeasured(bytes, for: job.sourceAssetID) }
+                }))
         self.queue = queue
         backgroundTask.onExpiration = { [weak queue] in queue?.handleBackgroundExpiration() }
     }

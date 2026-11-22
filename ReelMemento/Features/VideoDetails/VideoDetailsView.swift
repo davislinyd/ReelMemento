@@ -133,6 +133,9 @@ struct VideoDetailsView: View {
             let vm = VideoDetailsViewModel(assetID: asset.id, library: model.library)
             viewModel = vm
             await vm.load()
+            if case .loaded(let snapshot) = vm.file, let bytes = snapshot.fileSize {
+                model.sizeIndex.recordMeasured(bytes, for: asset.id)
+            }
         }
     }
 

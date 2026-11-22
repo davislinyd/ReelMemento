@@ -33,8 +33,9 @@
   `Caches/video_sizes.json`. For originals stored only in iCloud the size is an estimate from
   duration and resolution (iPhone HEVC 30 fps rates: 4K 170, 1080p 60, 720p 40, SD 20 MB/min) and
   is always marked "≈"; 60 fps and H.264 recordings are underestimated. Estimates take part in the
-  size filter. A cached size is reused until Photos reports a newer modification date, so an
-  estimate stays an estimate after the original is downloaded, until the video changes.
+  size filter. A cached size is reused until Photos reports a newer modification date. An
+  estimate is replaced by the real size when the details screen reads the original on the device
+  or a conversion of the video completes.
 - Long-press previews never download. An iCloud-only original can be streamed only after the user
   chooses "Stream from iCloud", which shows a persistent network-use notice (PhotoKit streams it;
   the app makes no network requests itself).

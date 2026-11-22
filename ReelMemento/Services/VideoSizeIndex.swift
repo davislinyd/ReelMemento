@@ -73,6 +73,17 @@ final class VideoSizeIndex {
         if let cacheURL { Self.saveCache(sizes, to: cacheURL) }
     }
 
+    /// Stores the original's real size read by the details screen or a conversion, so an estimate is
+    /// replaced once the original has been on the device. Only an existing entry is updated and it keeps
+    /// its modification date, so a video that has changed since is still re-measured by the next scan.
+    func recordMeasured(_ bytes: Int64, for id: String) {
+        guard var info = sizes[id], info.isEstimate || info.bytes != bytes else { return }
+        info.bytes = bytes
+        info.isEstimate = false
+        sizes[id] = info
+        if let cacheURL { Self.saveCache(sizes, to: cacheURL) }
+    }
+
     nonisolated static func needsMeasurement(_ info: VideoSizeInfo?, for asset: VideoAsset) -> Bool {
         guard let info else { return true }
         return info.modificationDate != asset.modificationDate
