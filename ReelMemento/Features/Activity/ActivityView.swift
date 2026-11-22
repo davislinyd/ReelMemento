@@ -87,6 +87,7 @@ struct JobRow: View {
     let isActive: Bool
     let onRetry: (UUID) -> Void
     @Environment(ConversionQueue.self) private var queue
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -102,6 +103,9 @@ struct JobRow: View {
             } else if isActive {
                 ProgressView().controlSize(.small)
             }
+            if isActive {
+                ResourceUsageView()
+            }
             if let reason = job.unsupportedReason {
                 Text(reason).font(.footnote).foregroundStyle(.secondary)
             } else if let error = job.error, job.state != .cancelled {
@@ -111,6 +115,10 @@ struct JobRow: View {
                 Text("\(Formatters.bytes(r.originalFileSize)) → \(Formatters.bytes(r.outputFileSize)) · saved \(Formatters.bytes(saved))")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            if job.state.isTerminal, job.outputAssetID != nil, let date = job.report?.source.photos?.creationDate {
+                Text("Captured \(date.formatted(date: .abbreviated, time: .shortened)). When Photos sorts by date captured, the copy is next to the original.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             HStack {
                 if job.state.isCancellable {
                     Button("Cancel", role: .destructive) { queue.cancel(job.id) }.buttonStyle(.bordered)
@@ -118,9 +126,41 @@ struct JobRow: View {
                 if job.state.canRetry {
                     Button("Retry") { onRetry(job.id) }.buttonStyle(.bordered)
                 }
+                if job.state.isTerminal, let id = job.outputAssetID {
+                    Button("Show in Library", systemImage: "photo.on.rectangle") { model.showInLibrary(id) }
+                        .buttonStyle(.bordered)
+                }
             }
             .controlSize(.small)
         }
         .padding(.vertical, 2)
+    }
+}
+
+/// This app's CPU and memory use while a job runs. Sampled once a second only while visible;
+/// nothing is stored.
+struct ResourceUsageView: View {
+    @State private var usage: ResourceUsage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let usage {
+                Text("App usage: CPU \(percent(usage.cpu)) · Memory \(percent(usage.memory)) (\(usage.memoryBytes.formatted(.byteCount(style: .memory))))")
+                    .monospacedDigit()
+            }
+            Text("GPU usage isn't available on iOS. Encoding runs on the dedicated media engine.")
+                .foregroundStyle(.secondary)
+        }
+        .font(.caption)
+        .task {
+            while !Task.isCancelled {
+                usage = ResourceUsage.current()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    private func percent(_ value: Double) -> String {
+        value.formatted(.percent.precision(.fractionLength(0)))
     }
 }

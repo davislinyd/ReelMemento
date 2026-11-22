@@ -27,7 +27,7 @@ struct RootView: View {
     var body: some View {
         @Bindable var model = model
         TabView(selection: $model.selectedTab) {
-            NavigationStack { LibraryView() }
+            NavigationStack(path: $model.libraryPath) { LibraryView() }
                 .tabItem { Label("Library", systemImage: "photo.on.rectangle") }
                 .tag(AppTab.library)
             NavigationStack { CompressionView() }

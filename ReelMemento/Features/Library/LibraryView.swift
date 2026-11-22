@@ -7,6 +7,8 @@ struct LibraryView: View {
     @State private var isSelecting = false
     @State private var showingFilters = false
     @State private var streamingAsset: VideoAsset?
+    @State private var highlightedID: String?
+    @State private var revealMissing = false
 
     var body: some View {
         Group {
@@ -45,77 +47,83 @@ struct LibraryView: View {
         @Bindable var vm = vm
         @Bindable var model = model
         let columns = [GridItem(.adaptive(minimum: 110), spacing: 2)]
-        return ScrollView {
-            if vm.authorization == .limited {
-                LimitedAccessBanner { model.library.presentLimitedLibraryPicker() }
-                    .padding(.horizontal)
-            }
-            if model.fixtureGuard.enabled {
-                Label("Test mode: only synthetic test videos are shown.", systemImage: "testtube.2")
-                    .font(.footnote).foregroundStyle(.orange).padding(.horizontal)
-            }
-            if vm.large4KCount > 0 {
-                Text("\(vm.large4KCount) videos are 4K or larger.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
-            }
-            let visible = vm.visibleAssets
-            if vm.query.isFiltering {
-                Button { showingFilters = true } label: {
-                    Text("\(visible.count) of \(vm.assets.count) videos match the filters.")
-                        .font(.footnote)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+        return ScrollViewReader { proxy in
+            ScrollView {
+                if vm.authorization == .limited {
+                    LimitedAccessBanner { model.library.presentLimitedLibraryPicker() }
+                        .padding(.horizontal)
                 }
-                .padding(.horizontal)
-            }
-            if model.sizeIndex.pending > 0 {
-                Label("Calculating file sizes: \(model.sizeIndex.pending) remaining", systemImage: "hourglass")
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
-            }
-            if visible.isEmpty {
-                if vm.assets.isEmpty {
-                    ContentUnavailableView("No Videos", systemImage: "video.slash",
-                                           description: Text("Videos you allow ReelMemento to access appear here."))
-                        .padding(.top, 60)
-                } else {
-                    ContentUnavailableView("No Matching Videos", systemImage: "line.3.horizontal.decrease.circle",
-                                           description: Text("Try a wider date range or a smaller minimum size."))
-                        .padding(.top, 60)
+                if model.fixtureGuard.enabled {
+                    Label("Test mode: only synthetic test videos are shown.", systemImage: "testtube.2")
+                        .font(.footnote).foregroundStyle(.orange).padding(.horizontal)
                 }
-            }
-            LazyVGrid(columns: columns, spacing: 2) {
-                ForEach(visible) { asset in
-                    cell(asset, selected: model.selection.contains(asset.id))
+                if vm.large4KCount > 0 {
+                    Text("\(vm.large4KCount) videos are 4K or larger.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
                 }
-            }
-        }
-        .navigationDestination(for: VideoAsset.self) { VideoDetailsView(asset: $0) }
-        .sheet(isPresented: $showingFilters) { LibraryFilterSheet(query: $vm.query) }
-        .sheet(item: $streamingAsset) { StreamingPlayerView(asset: $0, library: model.library) }
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button { showingFilters = true } label: {
-                    Label("Sort and filter", systemImage: vm.query.isFiltering
-                          ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(isSelecting ? "Done" : "Select") {
-                    isSelecting.toggle()
-                }
-                .accessibilityIdentifier("selectButton")
-            }
-            if !model.selection.isEmpty {
-                ToolbarItem(placement: .bottomBar) {
-                    Button {
-                        model.selectedTab = .compress
-                        isSelecting = false
-                    } label: {
-                        Label("Compress \(model.selection.count) Videos", systemImage: "arrow.down.right.and.arrow.up.left")
+                let visible = vm.visibleAssets
+                if vm.query.isFiltering {
+                    Button { showingFilters = true } label: {
+                        Text("\(visible.count) of \(vm.assets.count) videos match the filters.")
+                            .font(.footnote)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .padding(.horizontal)
                 }
+                if model.sizeIndex.pending > 0 {
+                    Label("Calculating file sizes: \(model.sizeIndex.pending) remaining", systemImage: "hourglass")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
+                }
+                if visible.isEmpty {
+                    if vm.assets.isEmpty {
+                        ContentUnavailableView("No Videos", systemImage: "video.slash",
+                                               description: Text("Videos you allow ReelMemento to access appear here."))
+                            .padding(.top, 60)
+                    } else {
+                        ContentUnavailableView("No Matching Videos", systemImage: "line.3.horizontal.decrease.circle",
+                                               description: Text("Try a wider date range or a smaller minimum size."))
+                            .padding(.top, 60)
+                    }
+                }
+                LazyVGrid(columns: columns, spacing: 2) {
+                    ForEach(visible) { asset in
+                        cell(asset, selected: model.selection.contains(asset.id))
+                    }
+                }
+            }
+            .navigationDestination(for: VideoAsset.self) { VideoDetailsView(asset: $0) }
+            .sheet(isPresented: $showingFilters) { LibraryFilterSheet(query: $vm.query) }
+            .sheet(item: $streamingAsset) { StreamingPlayerView(asset: $0, library: model.library) }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showingFilters = true } label: {
+                        Label("Sort and filter", systemImage: vm.query.isFiltering
+                              ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(isSelecting ? "Done" : "Select") {
+                        isSelecting.toggle()
+                    }
+                    .accessibilityIdentifier("selectButton")
+                }
+                if !model.selection.isEmpty {
+                    ToolbarItem(placement: .bottomBar) {
+                        Button {
+                            model.selectedTab = .compress
+                            isSelecting = false
+                        } label: {
+                            Label("Compress \(model.selection.count) Videos", systemImage: "arrow.down.right.and.arrow.up.left")
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+            }
+            .onChange(of: model.revealAssetID, initial: true) { reveal(vm, proxy) }
+            .alert("Compressed Copy Not Found", isPresented: $revealMissing) {} message: {
+                Text("It may have been deleted from Photos.")
             }
         }
     }
@@ -135,6 +143,12 @@ struct LibraryView: View {
             }
         }
         .buttonStyle(.plain)
+        .overlay {
+            if highlightedID == asset.id {
+                Rectangle().strokeBorder(Color.accentColor, lineWidth: 4).allowsHitTesting(false)
+            }
+        }
+        .id(asset.id)
         .contextMenu {
             Button(selected ? "Deselect" : "Select") { toggle(asset.id, selected: selected) }
             // An estimated size means the original is not on this device.
@@ -148,6 +162,27 @@ struct LibraryView: View {
 
     private func toggle(_ id: String, selected: Bool) {
         if selected { model.selection.remove(id) } else { model.selection.insert(id) }
+    }
+
+    /// Scrolls to and briefly highlights the asset requested from Activity.
+    private func reveal(_ vm: LibraryViewModel, _ proxy: ScrollViewProxy) {
+        guard let id = model.revealAssetID else { return }
+        model.revealAssetID = nil
+        // The Photos change notification for a just-saved copy may not have arrived yet.
+        if !vm.assets.contains(where: { $0.id == id }) { vm.reload() }
+        guard vm.assets.contains(where: { $0.id == id }) else {
+            revealMissing = true
+            return
+        }
+        if !vm.visibleAssets.contains(where: { $0.id == id }) { vm.query = LibraryQuery() }
+        highlightedID = id
+        Task {
+            // Let the grid lay out any reset filters before scrolling.
+            try? await Task.sleep(for: .milliseconds(100))
+            withAnimation { proxy.scrollTo(id, anchor: .center) }
+            try? await Task.sleep(for: .seconds(2))
+            if highlightedID == id { highlightedID = nil }
+        }
     }
 }
 

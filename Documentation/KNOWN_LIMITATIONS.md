@@ -36,3 +36,10 @@
 - Long-press previews never download. An iCloud-only original can be streamed only after the user
   chooses "Stream from iCloud", which shows a persistent network-use notice (PhotoKit streams it;
   the app makes no network requests itself).
+- **Show in Library.** iOS has no public API to open a specific item in Photos, so "Show in
+  Library" scrolls to the compressed copy in ReelMemento's own Library (resetting filters that hide
+  it) and the Activity row shows its capture date, which equals the original's. In fixture mode the
+  Library lists only the source fixtures, so the copy is reported as not found.
+- **Resource usage** during compression covers this app only: CPU as a share of all cores and the
+  memory footprint as a share of the device's RAM. GPU usage is not shown: iOS has no public API for
+  it, and encoding runs on the hardware media engine rather than the GPU.

@@ -46,6 +46,11 @@ final class AppModel {
     let sizeIndex: VideoSizeIndex
     let queue: ConversionQueue
     var selectedTab: AppTab = .library
+    /// Library navigation, cleared to return to the grid when an asset is revealed.
+    var libraryPath: [VideoAsset] = []
+    /// Asset the Library scrolls to and highlights (set from Activity). Photos has no public API to
+    /// show a specific item, so this is the closest equivalent.
+    var revealAssetID: String?
     /// Asset identifiers selected in the Library and handed to the Compress tab.
     var selection: Set<String> = []
     /// Bumped when the set of visible assets changes outside PhotoKit notifications (fixture mode).
@@ -90,6 +95,12 @@ final class AppModel {
                 }))
         self.queue = queue
         backgroundTask.onExpiration = { [weak queue] in queue?.handleBackgroundExpiration() }
+    }
+
+    func showInLibrary(_ assetID: String) {
+        libraryPath = []
+        revealAssetID = assetID
+        selectedTab = .library
     }
 }
 

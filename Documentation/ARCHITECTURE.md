@@ -9,7 +9,8 @@ Features/       Library · VideoDetails · Compression · Activity · Verificati
 Models/         CompressionProfile, ConversionState/Job, MetadataSnapshot, VerificationReport, errors
 Services/       PhotoLibraryService, AssetResourceLoader, MetadataReader/Writer/Validator/Normalizer,
                 MetadataPreservationPolicy, FormatInspector, VideoTranscoder, PlaybackVerifier,
-                VideoSaveService, StorageMonitor, ConversionPipeline, ConversionQueue, JobStore
+                VideoSaveService, StorageMonitor, ConversionPipeline, ConversionQueue, JobStore,
+                ResourceUsage
 Utilities/      VideoGeometry, FourCC, file helpers, locks, display formatting
 ```
 

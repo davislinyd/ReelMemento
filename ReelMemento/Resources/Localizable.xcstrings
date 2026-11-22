@@ -783,6 +783,23 @@
         }
       }
     },
+    "App usage: CPU %@ · Memory %@ (%@)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App usage: CPU %@ · Memory %@ (%@)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 使用量：CPU %1$@ · 記憶體 %2$@（%3$@）"
+          }
+        }
+      }
+    },
     "Audio": {
       "extractionState": "manual",
       "localizations": {
@@ -1072,6 +1089,23 @@
         }
       }
     },
+    "Captured %@. When Photos sorts by date captured, the copy is next to the original.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captured %@. When Photos sorts by date captured, the copy is next to the original."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拍攝於 %@。「照片」依拍攝日期排序時，副本就在原片旁邊。"
+          }
+        }
+      }
+    },
     "Change app language in iOS Settings": {
       "extractionState": "manual",
       "localizations": {
@@ -1289,6 +1323,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "壓縮後"
+          }
+        }
+      }
+    },
+    "Compressed Copy Not Found": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compressed Copy Not Found"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到壓縮後的副本"
           }
         }
       }
@@ -2109,6 +2160,23 @@
         }
       }
     },
+    "GPU usage isn't available on iOS. Encoding runs on the dedicated media engine.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GPU usage isn't available on iOS. Encoding runs on the dedicated media engine."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS 不提供 GPU 使用率。編碼由專用的硬體媒體引擎執行。"
+          }
+        }
+      }
+    },
     "Go to Library": {
       "extractionState": "manual",
       "localizations": {
@@ -2241,6 +2309,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "進行中"
+          }
+        }
+      }
+    },
+    "It may have been deleted from Photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It may have been deleted from Photos."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它可能已從「照片」中刪除。"
           }
         }
       }
@@ -3754,6 +3839,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "設定預設值"
+          }
+        }
+      }
+    },
+    "Show in Library": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Library"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在影片庫中顯示"
           }
         }
       }
