@@ -9,7 +9,7 @@ import os
 final class ConversionQueue {
     private(set) var jobs: [ConversionJob] = []
     private(set) var activeJobID: UUID?
-    private(set) var isWaitingForThermal = false
+    var isWaitingForThermal: Bool { thermal.isPaused }
     /// Restored jobs that would write a new copy to Photos wait for an explicit Resume. Not persisted:
     /// every launch asks again.
     private var heldJobIDs: Set<UUID> = []
@@ -17,7 +17,7 @@ final class ConversionQueue {
     @ObservationIgnored private let pipeline: any ConversionPipelineProtocol
     @ObservationIgnored private let store: any JobStoring
     @ObservationIgnored private let duplicateCandidates: @Sendable (String, Double) -> Int
-    @ObservationIgnored private let thermalState: @Sendable () -> ProcessInfo.ThermalState
+    @ObservationIgnored private let thermal: ThermalGate
     @ObservationIgnored private let lifecycle: QueueLifecycle
     @ObservationIgnored private var runner: Task<Void, Never>?
     @ObservationIgnored private var current: Task<PipelineOutcome, Error>?
@@ -29,12 +29,12 @@ final class ConversionQueue {
     init(pipeline: any ConversionPipelineProtocol,
          store: any JobStoring,
          duplicateCandidates: @escaping @Sendable (String, Double) -> Int = { _, _ in 0 },
-         thermalState: @escaping @Sendable () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState },
+         thermal: ThermalGate = ThermalGate(),
          lifecycle: QueueLifecycle = .none) {
         self.pipeline = pipeline
         self.store = store
         self.duplicateCandidates = duplicateCandidates
-        self.thermalState = thermalState
+        self.thermal = thermal
         self.lifecycle = lifecycle
     }
 
@@ -177,19 +177,11 @@ final class ConversionQueue {
 
     private func drain() async {
         while let next = nextRunnable() {
-            await waitForAcceptableThermalState()
+            await thermal.waitUntilCool()
             await run(next.id)
         }
         runner = nil
         lifecycle.processingStopped()
-    }
-
-    private func waitForAcceptableThermalState() async {
-        while thermalState().rawValue >= ProcessInfo.ThermalState.serious.rawValue {
-            isWaitingForThermal = true
-            try? await Task.sleep(for: .seconds(10))
-        }
-        isWaitingForThermal = false
     }
 
     private func run(_ jobID: UUID) async {

@@ -81,7 +81,9 @@ final class AppModel {
         let settings = AppSettings()
         let library = PhotoLibraryService()
         let fixtureGuard = FixtureGuard(enabled: FixtureGuard.isRequestedByLaunchArguments)
+        let thermal = ThermalGate()
         var pipeline = ConversionPipeline()
+        pipeline.transcoder.thermalGate = thermal
         if fixtureGuard.enabled {
             pipeline.isSourceAllowed = { fixtureGuard.allows($0) }
         }
@@ -104,6 +106,7 @@ final class AppModel {
             pipeline: pipeline,
             store: JobStore(),
             duplicateCandidates: { saver.duplicateCandidates(sourceAssetID: $0, expectedDuration: $1) },
+            thermal: thermal,
             lifecycle: QueueLifecycle(
                 processingStarted: {
                     // Keep the screen awake in the foreground, and ask iOS to keep running when the

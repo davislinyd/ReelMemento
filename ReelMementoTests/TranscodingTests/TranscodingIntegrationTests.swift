@@ -154,6 +154,51 @@ final class TranscodingIntegrationTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: src), before, "source must never change")
     }
 
+    func testHotDeviceHoldsEncodeUntilNominal() async throws {
+        let src = try Fixture.noAudio1080HEVC.url()
+        let out = workDir.appendingPathComponent("thermal.mov")
+        let state = OSAllocatedUnfairLockBox<ProcessInfo.ThermalState>(.serious)
+        var transcoder = VideoTranscoder()
+        transcoder.thermalGate = await ThermalGate(state: { state.value }, interval: 0.01)
+        let gate = transcoder.thermalGate!
+        let progressed = OSAllocatedUnfairLockBox<Double>(0)
+        let configured = transcoder
+        let task = Task {
+            try await configured.transcode(source: src, output: out, profile: .default) { progressed.value = $0 }
+        }
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertEqual(progressed.value, 0, "no frame may be encoded while hot")
+        let pausedWhileHot = await gate.isPaused
+        XCTAssertTrue(pausedWhileHot)
+        state.value = .fair
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(progressed.value, 0, "fair is not cool enough to resume")
+        state.value = .nominal
+        let result = try await task.value
+        XCTAssertTrue(FileManager.default.fileExists(atPath: result.outputURL.path))
+        let pausedAfter = await gate.isPaused
+        XCTAssertFalse(pausedAfter)
+    }
+
+    func testCancellationEndsThermalPause() async throws {
+        let src = try Fixture.noAudio1080HEVC.url()
+        let out = workDir.appendingPathComponent("thermal-cancel.mov")
+        var transcoder = VideoTranscoder()
+        transcoder.thermalGate = await ThermalGate(state: { .critical }, interval: 0.01)
+        let configured = transcoder
+        let task = Task {
+            try await configured.transcode(source: src, output: out, profile: .default) { _ in }
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        task.cancel()
+        do {
+            _ = try await task.value
+            XCTFail("a job paused for heat must not finish")
+        } catch is CancellationError {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: out.path))
+        }
+    }
+
     // MARK: Timed metadata
 
     /// Writes a 1 s 640×360 H.264 movie with two timed metadata tracks describing the video:

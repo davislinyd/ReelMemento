@@ -32,6 +32,8 @@ struct VideoTranscoder: Sendable {
     /// Default verified on iPhone 15 Pro (iOS 27): the source RPU of every frame is carried over
     /// byte for byte. Sources without Dolby Vision always use `.regenerate`.
     var hdrMetadataMode: HDRMetadataMode = .preserveOriginal
+    /// Pauses the encode between frames while the device is hot; nil never pauses.
+    var thermalGate: ThermalGate?
 
     /// - Parameter onFinalize: called when encoding is done and `finishWriting` starts writing the
     ///   movie header, which is where AVAssetWriter embeds the metadata items.
@@ -190,8 +192,11 @@ struct VideoTranscoder: Sendable {
         let session = TranscodeSession(reader: reader, writer: writer)
         let totalSeconds = max(duration.seconds, 0.001)
 
+        let thermalGate = self.thermalGate
         let videoPump = SamplePump(output: videoOut, input: videoIn, label: "video", session: session) { sample in
             guard let src = CMSampleBufferGetImageBuffer(sample) else { return true } // non-image marker buffers
+            thermalGate?.blockUntilCool(isCancelled: { session.isCancelled })
+            guard !session.isCancelled else { return false }
             let pts = CMSampleBufferGetPresentationTimeStamp(sample)
             guard writeGuard.hasRoom(fraction: pts.isNumeric ? min(1, pts.seconds / totalSeconds) : 0) else { return false }
             let buffer: CVPixelBuffer

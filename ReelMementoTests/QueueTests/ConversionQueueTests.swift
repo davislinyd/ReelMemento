@@ -276,12 +276,28 @@ final class ConversionQueueTests: XCTestCase {
     func testThermalPauseDelaysStart() async {
         let hot = OSAllocatedUnfairLockBox<Bool>(true)
         let queue = ConversionQueue(pipeline: FakePipeline(mode: .success), store: MemoryStore(),
-                                    thermalState: { hot.value ? .serious : .nominal })
+                                    thermal: ThermalGate(state: { hot.value ? .serious : .nominal }, interval: 0.01))
         queue.enqueue(assetIDs: ["A"], profile: .default)
         await waitUntil(queue, timeout: 0.5) { queue.isWaitingForThermal }
         XCTAssertTrue(queue.isWaitingForThermal)
         XCTAssertEqual(queue.jobs[0].state, .queued)
         hot.value = false   // let the waiting loop finish so no task outlives the test
+    }
+
+    func testThermalPauseResumesOnlyWhenNominal() async {
+        let state = OSAllocatedUnfairLockBox<ProcessInfo.ThermalState>(.serious)
+        let queue = ConversionQueue(pipeline: FakePipeline(mode: .success), store: MemoryStore(),
+                                    thermal: ThermalGate(state: { state.value }, interval: 0.01))
+        queue.enqueue(assetIDs: ["A"], profile: .default)
+        await waitUntil(queue, timeout: 0.5) { queue.isWaitingForThermal }
+        state.value = .fair
+        try? await Task.sleep(for: .milliseconds(200))
+        XCTAssertTrue(queue.isWaitingForThermal, "fair is not cool enough to resume")
+        XCTAssertEqual(queue.jobs[0].state, .queued)
+        state.value = .nominal
+        await waitUntil(queue) { queue.jobs[0].state.isTerminal }
+        XCTAssertEqual(queue.jobs[0].state, .completedVerified)
+        XCTAssertFalse(queue.isWaitingForThermal)
     }
 
     func testStateMachineRejectsSkippingAhead() {

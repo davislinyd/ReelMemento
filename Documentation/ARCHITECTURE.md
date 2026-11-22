@@ -72,7 +72,9 @@ it. Below iOS 26, or when the system declines the request, a `beginBackgroundTas
 all there is. When background time ends (either way), the active cancellable job is put back in the
 queue and every waiting job is held until the user taps Resume. Work files use
 `.completeUntilFirstUserAuthentication` so background work keeps going while the device is locked.
-Thermal state `serious`/`critical` pauses the queue.
+Thermal state `serious`/`critical` pauses the queue (`ThermalGate`): between jobs, and between
+frames inside a transcode (the video pump blocks, so a long video pauses too). Work resumes only
+at `nominal`, so it doesn't restart as soon as the device dips below `serious` and heat up again.
 
 ## Concurrency notes
 

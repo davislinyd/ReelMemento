@@ -12,6 +12,7 @@
 		0BCF0EBFEE4C77426A2A3840 /* ConversionQueueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D309315D6B6CF14107182CC /* ConversionQueueTests.swift */; };
 		0E0271D7078A2BA7E929D475 /* VideoTranscoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5690454DB35791718D41C597 /* VideoTranscoder.swift */; };
 		159AA7A032AEDADAD2700275 /* AssetResourceLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4EEC37BEFA819CE9087DBF4 /* AssetResourceLoader.swift */; };
+		1A493AA3D147556CDBBB4A89 /* ThermalGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F196734FF654B1D88D9E9707 /* ThermalGate.swift */; };
 		26B57949557B3C8832CAE16A /* ReelMementoError.swift in Sources */ = {isa = PBXBuildFile; fileRef = BABB51D65A070ECD4C11CEDC /* ReelMementoError.swift */; };
 		29C5BCE10F2F2B815B957C6E /* MetadataValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 156A0DF5D5837AE41571AD19 /* MetadataValidator.swift */; };
 		2C14C981F65FBDC77B02E2B0 /* DisplayFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FA3936A789B700DF57DFD91 /* DisplayFormatting.swift */; };
@@ -156,6 +157,7 @@
 		E930ACB55EB1D1E28CD5B65C /* LockedValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockedValue.swift; sourceTree = "<group>"; };
 		EA5C799CA1EDE384FE24C732 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
 		EDD41CA87D3926AA0E99C481 /* DolbyVisionRPU.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DolbyVisionRPU.swift; sourceTree = "<group>"; };
+		F196734FF654B1D88D9E9707 /* ThermalGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermalGate.swift; sourceTree = "<group>"; };
 		F9BE22E293C34A635D28FB7F /* Fixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Fixtures; path = ReelMementoTests/Fixtures; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -371,6 +373,7 @@
 				91C53BEB7212C4932117F547 /* QualityAdvisor.swift */,
 				ADA940C9E8331F60DDF9C6B5 /* ResourceUsage.swift */,
 				BDEF8C1B2BD1F286890A26C9 /* StorageMonitor.swift */,
+				F196734FF654B1D88D9E9707 /* ThermalGate.swift */,
 				658657D2E3908E2B24E3954D /* VideoSaveService.swift */,
 				3FD08095C08F4E2060C36D63 /* VideoSizeIndex.swift */,
 				5690454DB35791718D41C597 /* VideoTranscoder.swift */,
@@ -597,6 +600,7 @@
 				81296EF187E5CA891968254B /* ResourceUsage.swift in Sources */,
 				EE53A155BB0FF29C193EE1DD /* SettingsView.swift in Sources */,
 				598CEBB64E397C4D6C962E5E /* StorageMonitor.swift in Sources */,
+				1A493AA3D147556CDBBB4A89 /* ThermalGate.swift in Sources */,
 				972D3ABDB04B5066A9DB1F4B /* VerificationReportView.swift in Sources */,
 				B8A71502377F9B524ABAA834 /* VideoAsset.swift in Sources */,
 				BF03DBC0F6F742A17C056017 /* VideoDetailsView.swift in Sources */,
@@ -664,14 +668,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ReelMemento/Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.15;
+				MARKETING_VERSION = 0.2.16;
 				PRODUCT_BUNDLE_IDENTIFIER = com.reelmemento.app;
 				PRODUCT_NAME = ReelMemento;
 				SDKROOT = iphoneos;
@@ -849,14 +853,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ReelMemento/Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.15;
+				MARKETING_VERSION = 0.2.16;
 				PRODUCT_BUNDLE_IDENTIFIER = com.reelmemento.app;
 				PRODUCT_NAME = ReelMemento;
 				SDKROOT = iphoneos;
