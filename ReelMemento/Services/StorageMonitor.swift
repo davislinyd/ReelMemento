@@ -67,6 +67,44 @@ struct StorageMonitor: Sendable {
         return (ns.userInfo[NSUnderlyingErrorKey] as? Error).map(isOutOfSpace) ?? false
     }
 
+    /// Space a write that ran out of room needs: the estimate, what the partial file already holds, or that
+    /// projected over the whole video (once far enough in to be meaningful), whichever is largest.
+    static func spaceNeeded(written: Int64, estimated: Int64, fraction: Double) -> Int64 {
+        let projected = fraction >= 0.1 ? Int64(Double(written) / fraction) : 0
+        return max(estimated, written, projected) + safetyMargin
+    }
+
+    /// Stops a long write while some space is left, instead of filling the disk: iOS and other apps need
+    /// room too, and the output can be larger than estimated. Reads the capacity only every `interval` calls.
+    final class WriteGuard: @unchecked Sendable {
+        static let minimumFree: Int64 = 100 * 1024 * 1024
+
+        private let lock = NSLock()
+        private let interval: Int
+        private let free: @Sendable () -> Int64?
+        private var calls = 0
+        private var trip: (free: Int64, fraction: Double)?
+
+        init(interval: Int = 30, free: @escaping @Sendable () -> Int64? = { StorageMonitor().freeBytes() }) {
+            self.interval = interval
+            self.free = free
+        }
+
+        /// Free bytes and progress when the guard stopped the write.
+        var tripped: (free: Int64, fraction: Double)? { lock.withLock { trip } }
+
+        /// - Parameter fraction: progress of the write 0…1, kept for the error report.
+        func hasRoom(fraction: Double) -> Bool {
+            lock.withLock {
+                guard trip == nil else { return false }
+                calls += 1
+                guard calls % interval == 0, let bytes = free(), bytes < Self.minimumFree else { return true }
+                trip = (bytes, fraction)
+                return false
+            }
+        }
+    }
+
     static func shortfall(required: Int64, ownWrites: Int64, available: Int64?, free: Int64?) -> (required: Int64, available: Int64)? {
         if let available, available < required { return (required, available) }
         if let free, free < ownWrites + safetyMargin { return (ownWrites + safetyMargin, free) }

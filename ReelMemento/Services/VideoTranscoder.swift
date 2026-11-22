@@ -176,12 +176,13 @@ struct VideoTranscoder: Sendable {
 
         let scaler = try PixelScaler(needsScaling: target != natural)
 
+        let writeGuard = StorageMonitor.WriteGuard()
         guard reader.startReading() else {
             throw ReelMementoError.corruptSource(reader.error?.localizedDescription ?? "startReading failed")
         }
         guard writer.startWriting() else {
             reader.cancelReading()
-            if let full = Self.diskFullError(writer.error, output: output, estimatedBytes: estimatedBytes) { throw full }
+            if let full = Self.spaceError(writer.error, guard: writeGuard, output: output, estimatedBytes: estimatedBytes) { throw full }
             throw ReelMementoError.exportFailed(writer.error?.localizedDescription ?? "startWriting failed")
         }
         writer.startSession(atSourceTime: .zero)
@@ -192,6 +193,7 @@ struct VideoTranscoder: Sendable {
         let videoPump = SamplePump(output: videoOut, input: videoIn, label: "video", session: session) { sample in
             guard let src = CMSampleBufferGetImageBuffer(sample) else { return true } // non-image marker buffers
             let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+            guard writeGuard.hasRoom(fraction: pts.isNumeric ? min(1, pts.seconds / totalSeconds) : 0) else { return false }
             let buffer: CVPixelBuffer
             if scaler.needsScaling {
                 guard let pool = adaptor.pixelBufferPool, let dst = scaler.scale(src, pool: pool) else { return false }
@@ -235,7 +237,7 @@ struct VideoTranscoder: Sendable {
         guard succeeded, reader.status == .completed else {
             let readerError = reader.error?.localizedDescription
             let writerError = writer.error?.localizedDescription
-            let full = Self.diskFullError(writer.error, output: output, estimatedBytes: estimatedBytes)
+            let full = Self.spaceError(writer.error, guard: writeGuard, output: output, estimatedBytes: estimatedBytes)
             reader.cancelReading()
             writer.cancelWriting()
             try? FileManager.default.removeItem(at: output)
@@ -248,7 +250,7 @@ struct VideoTranscoder: Sendable {
         onFinalize()
         await writer.finishWriting()
         guard writer.status == .completed else {
-            let full = Self.diskFullError(writer.error, output: output, estimatedBytes: estimatedBytes)
+            let full = Self.spaceError(writer.error, guard: writeGuard, output: output, estimatedBytes: estimatedBytes)
             try? FileManager.default.removeItem(at: output)
             if let full { throw full }
             throw ReelMementoError.exportFailed(writer.error?.localizedDescription ?? "finishWriting status \(writer.status.rawValue)")
@@ -267,21 +269,23 @@ struct VideoTranscoder: Sendable {
         )
     }
 
+    /// Running out of space (the guard stopped the write, or the disk is full) is reported as a storage
+    /// problem the user can act on, not as a failed compression. Call before the partial output is removed.
+    private static func spaceError(_ error: Error?, guard writeGuard: StorageMonitor.WriteGuard, output: URL,
+                                   estimatedBytes: Int64) -> ReelMementoError? {
+        let trip = writeGuard.tripped
+        guard trip != nil || error.map(StorageMonitor.isOutOfSpace) == true else { return nil }
+        let required = StorageMonitor.spaceNeeded(written: FileManager.default.fileSize(at: output) ?? 0,
+                                                  estimated: estimatedBytes, fraction: trip?.fraction ?? 0)
+        return .insufficientStorage(required: required, available: trip?.free ?? StorageMonitor().freeBytes() ?? 0)
+    }
+
     // MARK: - Settings
 
     /// Bits-per-pixel heuristic (HEVC ≈ 0.10, H.264 ≈ 0.16 bpp at 30 fps; frame rates above 30 add
     /// half their extra cost). Capped at 90 % of the source bitrate so a re-encode never inflates
     /// the stream; whether the *file* got smaller is still checked from real sizes afterwards.
     /// 10-bit HDR gets 25 % more bits so highlight gradients don't band.
-    /// A full disk is reported as a storage problem the user can act on, not as a failed compression.
-    /// Call before the partial output is removed: what it already holds is a lower bound of the need.
-    private static func diskFullError(_ error: Error?, output: URL, estimatedBytes: Int64) -> ReelMementoError? {
-        guard let error, StorageMonitor.isOutOfSpace(error) else { return nil }
-        let written = FileManager.default.fileSize(at: output) ?? 0
-        return .insufficientStorage(required: max(estimatedBytes, written) + StorageMonitor.safetyMargin,
-                                    available: StorageMonitor().freeBytes() ?? 0)
-    }
-
     static func targetBitrate(width: Int, height: Int, fps: Double, codec: OutputCodec, quality: QualityLevel,
                               sourceBitrate: Double, hdr: Bool = false) -> Int {
         let bpp = (codec == .hevc ? 0.10 : 0.16) * (hdr ? 1.25 : 1) * quality.bitrateMultiplier

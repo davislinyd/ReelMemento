@@ -82,6 +82,32 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertFalse(StorageMonitor.isOutOfSpace(CocoaError(.fileWriteNoPermission)))
     }
 
+    func testWriteGuardStopsBeforeTheDiskIsFull() {
+        final class Free: @unchecked Sendable { var value: Int64? = 1_000_000_000 }
+        let free = Free()
+        let guardrail = StorageMonitor.WriteGuard(interval: 3) { free.value }
+        XCTAssertTrue(guardrail.hasRoom(fraction: 0.1))
+        free.value = StorageMonitor.WriteGuard.minimumFree - 1
+        XCTAssertTrue(guardrail.hasRoom(fraction: 0.2))    // checked only every 3rd call
+        XCTAssertFalse(guardrail.hasRoom(fraction: 0.5))
+        XCTAssertEqual(guardrail.tripped?.free, StorageMonitor.WriteGuard.minimumFree - 1)
+        XCTAssertEqual(guardrail.tripped?.fraction, 0.5)
+        free.value = 10_000_000_000
+        XCTAssertFalse(guardrail.hasRoom(fraction: 0.6))    // stays stopped
+        // Unknown capacity never stops a write.
+        let unknown = StorageMonitor.WriteGuard(interval: 1) { nil }
+        XCTAssertTrue(unknown.hasRoom(fraction: 0.5))
+    }
+
+    func testSpaceNeededProjectsAnOutputLargerThanEstimated() {
+        let m = StorageMonitor.safetyMargin
+        // Half written, 600 so far → 1 200 for the whole video, more than the 1 000 estimate.
+        XCTAssertEqual(StorageMonitor.spaceNeeded(written: 600, estimated: 1_000, fraction: 0.5), 1_200 + m)
+        // Too early to project: estimate or what is written, whichever is larger.
+        XCTAssertEqual(StorageMonitor.spaceNeeded(written: 50, estimated: 1_000, fraction: 0.01), 1_000 + m)
+        XCTAssertEqual(StorageMonitor.spaceNeeded(written: 1_500, estimated: 1_000, fraction: 0), 1_500 + m)
+    }
+
     func testInsufficientStorageIsActionableError() {
         let error = ReelMementoError.insufficientStorage(required: 2_000_000_000, available: 100_000_000)
         XCTAssertTrue(error.userMessage.contains("Free up space") || error.userMessage.contains("釋放空間"))

@@ -142,6 +142,10 @@ struct ConversionPipeline: ConversionPipelineProtocol {
             return PipelineOutcome(state: .failed, report: report,
                                    error: JobError(ReelMementoError.outputNotSmaller(original: original, output: compressed)))
         }
+        // The real output size is known now and may exceed the estimate: Photos needs room for its copy.
+        if let compressed = report.outputFileSize {
+            try storage.ensureSpace(required: compressed + StorageMonitor.safetyMargin, ownWrites: 0)
+        }
         // 6. Save to Photos (irreversible; not cancellable from here on).
         await emit(.savingToPhotos, nil)
         // Checked only now: once the queue shows `savingToPhotos` it refuses cancel requests, so one that
