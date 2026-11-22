@@ -87,7 +87,8 @@ final class LibraryQueryTests: XCTestCase {
         XCTAssertEqual(ids(q.apply(to: assets, sizes: [:], copyStatus: status, now: now, calendar: calendar)),
                        ["present", "deleted", "unknown"])
         q.copies = .originalPresent
-        XCTAssertEqual(ids(q.apply(to: assets, sizes: [:], copyStatus: status, now: now, calendar: calendar)), ["present"])
+        XCTAssertEqual(ids(q.apply(to: assets, sizes: [:], copyStatus: status, now: now, calendar: calendar)),
+                       ["present", "original"])
         q.copies = .originalDeleted
         XCTAssertEqual(ids(q.apply(to: assets, sizes: [:], copyStatus: status, now: now, calendar: calendar)), ["deleted"])
     }

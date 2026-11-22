@@ -39,7 +39,8 @@ enum LibraryCopyFilter: String, CaseIterable, Identifiable {
         switch self {
         case .any: true
         case .allCopies: if case .copy = status { true } else { false }
-        case .originalPresent: status == .copy(.present)
+        // Both sides of each pair, so the original can be compared with its copy.
+        case .originalPresent: status == .copy(.present) || status == .hasCopy
         case .originalDeleted: status == .copy(.deleted)
         }
     }

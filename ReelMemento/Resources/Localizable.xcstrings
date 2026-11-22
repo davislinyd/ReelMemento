@@ -3452,6 +3452,23 @@
         }
       }
     },
+    "Original and copy both in Photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original and copy both in Photos"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原始影片與副本都在"
+          }
+        }
+      }
+    },
     "Original deleted": {
       "extractionState": "manual",
       "localizations": {
@@ -3533,23 +3550,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "原始解析度"
-          }
-        }
-      }
-    },
-    "Original still in Photos": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Original still in Photos"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原始影片仍在「照片」中"
           }
         }
       }
