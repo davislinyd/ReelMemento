@@ -25,7 +25,7 @@ AVFoundation reads the items as `com.apple.quicktime.*`.
 | ConversionQueueTests | success checkpoints, unsupported, retry, cancel, recovery, duplicate guard, thermal pause, state machine |
 | ReliabilityTests | job store round trip/corruption, storage estimate, format inspector, writer decisions |
 | LibraryQueryTests | combined date × size × resolution × compressed-copy filters, custom range bounds, sorting, size estimate, size-cache invalidation and round trip |
-| CopyIndexTests | copy/original status (present, deleted, Limited → unknown, name match, copy gone), record only verified jobs, records round trip, links inferred from name and capture date |
+| CopyIndexTests | copy/original status (present, deleted, Limited → unknown, name match, copy gone), record only verified jobs, records round trip, links inferred from name and capture date, which selected videos a delete may remove |
 | ResourceUsageTests | CPU and memory readings in range, CPU rises while a thread is busy |
 
 ## End-to-end (scheme `FixtureSuite`)

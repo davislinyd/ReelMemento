@@ -66,6 +66,13 @@ struct PhotoLibraryService: Sendable {
         return found
     }
 
+    /// Moves the assets to Recently Deleted. iOS asks the user to confirm; cancelling throws
+    /// `PHPhotosError.userCancelled`.
+    func deleteAssets(_ ids: [String]) async throws {
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+        try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(assets) }
+    }
+
     /// Photos-library properties (domain A) for one asset.
     func photosProperties(for identifier: String) -> PhotosProperties? {
         guard let asset = asset(for: identifier) else { return nil }

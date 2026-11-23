@@ -7,7 +7,10 @@ library (for example 4K → 1080p HEVC) and proves, field by field, that the cap
 GPS location, camera make/model, orientation, duration and audio survived — first in the
 compressed file, then in the new Photos item.
 
-- Originals are never modified or deleted. Every conversion creates a **new** Photos item.
+- Compression never modifies or deletes originals. Every conversion creates a **new** Photos item.
+- The Library can delete selected compressed copies, and originals that keep at least one copy.
+  Originals need two confirmations, copies one; iOS confirms as well and keeps them in Recently
+  Deleted for 30 days.
 - Everything runs on the device. No account, analytics, ads or uploads.
 - Public APIs only: PhotoKit, AVFoundation, VideoToolbox.
 

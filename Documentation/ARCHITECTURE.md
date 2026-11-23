@@ -66,6 +66,12 @@ link is saved as `inferred`; with no single match the original stays unknown. Fi
 off the main actor, once per video: checked identifiers are kept in Caches (`copy_name_scan.json`),
 and a scan cut short by a newer Library reload keeps what it already checked.
 
+Deleting from the Library (`CopyIndex.deletionPlan`, `PhotoLibraryService.deleteAssets`) accepts only
+compressed copies and originals with a copy; an original qualifies only while at least one of its
+copies is not selected, so a delete never removes every version. Other selected videos are kept.
+The app confirms once, again for originals, and `PHAssetChangeRequest.deleteAssets` then shows the
+iOS confirmation; deleted items stay in Recently Deleted. The plan is re-checked before deleting.
+
 The Library reloads only for Photos changes that touch its own video fetch (`changeDetails(for:)`;
 photos, iCloud sync and analysis of other assets are ignored), at most once every 2 s, and refreshes
 the size and filename scans only when the video list or access mode actually changed.

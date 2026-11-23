@@ -82,7 +82,7 @@ struct VerificationReportView: View {
                     .font(.footnote)
             }
             if job.state == .completedVerified {
-                Label("Your original video is still in Photos. You can review it there; ReelMemento never deletes originals.",
+                Label("Your original video is still in Photos. You can review it there; ReelMemento deletes an original only when you choose to in the Library.",
                       systemImage: "lock.shield")
                     .font(.footnote).foregroundStyle(.secondary)
             }

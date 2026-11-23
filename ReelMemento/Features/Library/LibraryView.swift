@@ -9,6 +9,9 @@ struct LibraryView: View {
     @State private var streamingAsset: VideoAsset?
     @State private var highlightedID: String?
     @State private var revealMissing = false
+    @State private var deletion: DeletionPlan?
+    @State private var originalsDeletion: DeletionPlan?
+    @State private var deleteError: String?
 
     var body: some View {
         Group {
@@ -116,7 +119,18 @@ struct LibraryView: View {
                     HStack {
                         Button("Deselect All") { model.selection.removeAll() }
                             .accessibilityIdentifier("deselectAll")
+                            .fixedSize()
                         Spacer()
+                        let plan = model.copyIndex.deletionPlan(for: model.selection)
+                        // Icon and count only: with the full title "Compress N Videos" wraps on iPhone widths.
+                        Button(role: .destructive) { deletion = plan } label: {
+                            Label { Text(verbatim: "\(plan.ids.count)") } icon: { Image(systemName: "trash") }
+                        }
+                        .buttonStyle(.borderless)
+                        .fixedSize()
+                        .accessibilityLabel(Text("Delete \(plan.ids.count)"))
+                        .disabled(plan.ids.isEmpty)
+                        .accessibilityIdentifier("deleteSelected")
                         Button {
                             model.selectedTab = .compress
                             isSelecting = false
@@ -124,6 +138,7 @@ struct LibraryView: View {
                             Label("Compress \(model.selection.count) Videos", systemImage: "arrow.down.right.and.arrow.up.left")
                         }
                         .buttonStyle(.borderedProminent)
+                        .layoutPriority(1)
                     }
                     .padding(.horizontal)
                     .padding(.vertical, 10)
@@ -133,6 +148,24 @@ struct LibraryView: View {
             .onChange(of: model.revealAssetID, initial: true) { reveal(vm, proxy) }
             .alert("Compressed Copy Not Found", isPresented: $revealMissing) {} message: {
                 Text("It may have been deleted from Photos.")
+            }
+            .alert(Text("Delete \(deletion?.ids.count ?? 0) videos?"), isPresented: isPresent($deletion),
+                   presenting: deletion) { plan in
+                Button("Delete", role: .destructive) {
+                    // Originals get a second, separate confirmation.
+                    if plan.originals.isEmpty { delete(plan, vm) } else { originalsDeletion = plan }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text(Self.deletionMessage($0)) }
+            .alert(Text("Delete \(originalsDeletion?.originals.count ?? 0) originals?"),
+                   isPresented: isPresent($originalsDeletion), presenting: originalsDeletion) { plan in
+                Button("Delete Originals", role: .destructive) { delete(plan, vm) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("These are the uncompressed originals. Their compressed copies stay in Photos.")
+            }
+            .alert("Couldn't Delete", isPresented: isPresent($deleteError), presenting: deleteError) { _ in } message: {
+                Text($0)
             }
         }
     }
@@ -167,6 +200,51 @@ struct LibraryView: View {
             }
         } preview: {
             VideoPreviewCard(asset: asset, size: size, library: model.library)
+        }
+    }
+
+    private func isPresent<T>(_ value: Binding<T?>) -> Binding<Bool> {
+        Binding { value.wrappedValue != nil } set: { if !$0 { value.wrappedValue = nil } }
+    }
+
+    private static func deletionMessage(_ plan: DeletionPlan) -> String {
+        var lines: [String] = []
+        switch (plan.copies.count, plan.originals.count) {
+        case (let copies, 0):
+            lines.append(String(localized: "\(copies) compressed copies will be moved to Recently Deleted in Photos."))
+        case (0, let originals):
+            lines.append(String(localized: "\(originals) originals will be moved to Recently Deleted in Photos."))
+        case let (copies, originals):
+            lines.append(String(localized: "\(copies) compressed copies and \(originals) originals will be moved to Recently Deleted in Photos."))
+        }
+        if plan.lastVersionCopies > 0 {
+            lines.append(String(localized: "\(plan.lastVersionCopies) copies are the only version ReelMemento can find of their video."))
+        }
+        if plan.keptOriginals > 0 {
+            lines.append(String(localized: "\(plan.keptOriginals) originals are kept because all their copies are selected."))
+        }
+        if plan.ineligible > 0 {
+            lines.append(String(localized: "\(plan.ineligible) selected videos have no compressed copy and are kept."))
+        }
+        return lines.joined(separator: "\n\n")
+    }
+
+    /// Deletes only what still qualifies now: the Library may have changed while the alerts were open.
+    private func delete(_ plan: DeletionPlan, _ vm: LibraryViewModel) {
+        let eligible = Set(model.copyIndex.deletionPlan(for: model.selection).ids)
+        let ids = plan.ids.filter(eligible.contains)
+        guard !ids.isEmpty else { return }
+        Task {
+            do {
+                try await model.library.deleteAssets(ids)
+                model.selection.subtract(ids)
+                if model.selection.isEmpty { isSelecting = false }
+                vm.reload()
+            } catch let error as PHPhotosError where error.code == .userCancelled {
+                // Cancelled in the iOS confirmation: nothing to report.
+            } catch {
+                deleteError = error.localizedDescription
+            }
         }
     }
 

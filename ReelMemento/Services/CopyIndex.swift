@@ -36,6 +36,19 @@ enum CopyStatus: Equatable, Sendable {
     case hasCopy
 }
 
+/// What a Library delete removes. Only copies, and originals that keep at least one copy, qualify.
+struct DeletionPlan: Equatable, Sendable {
+    var copies: [String] = []
+    var originals: [String] = []
+    /// Copies whose original is deleted or can't be checked: possibly the only version left.
+    var lastVersionCopies = 0
+    /// Originals kept because all their copies are selected too.
+    var keptOriginals = 0
+    /// Selected videos that are neither copies nor originals with a copy.
+    var ineligible = 0
+    var ids: [String] { copies + originals }
+}
+
 /// Library badges for compressed copies and their originals. Read-only towards Photos.
 @MainActor
 @Observable
@@ -107,6 +120,36 @@ final class CopyIndex {
     func copies(of sourceID: String) -> [CopyRecord] {
         records.values.filter { $0.sourceAssetID == sourceID && assetIDs.contains($0.outputAssetID) }
             .sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
+    }
+
+    func deletionPlan(for selection: Set<String>) -> DeletionPlan {
+        var copiesBySource: [String: Set<String>] = [:]
+        for record in records.values where assetIDs.contains(record.outputAssetID) {
+            copiesBySource[record.sourceAssetID, default: []].insert(record.outputAssetID)
+        }
+        return Self.deletionPlan(selection: selection, status: status, copiesBySource: copiesBySource)
+    }
+
+    /// An original qualifies only while one of its copies stays, so a delete never removes every version.
+    nonisolated static func deletionPlan(selection: Set<String>, status: [String: CopyStatus],
+                                         copiesBySource: [String: Set<String>]) -> DeletionPlan {
+        var plan = DeletionPlan()
+        for id in selection.sorted() {
+            switch status[id] {
+            case .copy(let original):
+                plan.copies.append(id)
+                if original != .present { plan.lastVersionCopies += 1 }
+            case .hasCopy:
+                if copiesBySource[id, default: []].isSubset(of: selection) {
+                    plan.keptOriginals += 1
+                } else {
+                    plan.originals.append(id)
+                }
+            case nil:
+                plan.ineligible += 1
+            }
+        }
+        return plan
     }
 
     private func recompute() {

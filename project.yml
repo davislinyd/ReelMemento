@@ -28,8 +28,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.reelmemento.app
         PRODUCT_NAME: ReelMemento
-        MARKETING_VERSION: "0.2.17"
-        CURRENT_PROJECT_VERSION: "19"
+        MARKETING_VERSION: "0.2.18"
+        CURRENT_PROJECT_VERSION: "20"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_FILE: ReelMemento/Resources/Info.plist

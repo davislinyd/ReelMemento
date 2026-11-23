@@ -45,6 +45,47 @@ final class CopyIndexTests: XCTestCase {
         XCTAssertEqual(s, ["a": .hasCopy, "b": .copy(.present), "c": .copy(.present)])
     }
 
+    // MARK: Deletion
+
+    private func plan(_ selection: Set<String>, _ status: [String: CopyStatus],
+                      copies: [String: Set<String>] = [:]) -> DeletionPlan {
+        CopyIndex.deletionPlan(selection: selection, status: status, copiesBySource: copies)
+    }
+
+    func testEveryCopyIsDeletableAndCopiesWithoutOriginalAreCounted() {
+        let p = plan(["p", "d", "u"], ["p": .copy(.present), "d": .copy(.deleted), "u": .copy(.unknown)])
+        XCTAssertEqual(p.copies, ["d", "p", "u"])
+        XCTAssertEqual(p.originals, [])
+        XCTAssertEqual(p.lastVersionCopies, 2)
+    }
+
+    func testOriginalIsDeletableWhileACopyStays() {
+        let p = plan(["src"], ["src": .hasCopy, "out": .copy(.present)], copies: ["src": ["out"]])
+        XCTAssertEqual(p.originals, ["src"])
+        XCTAssertEqual(p.ids, ["src"])
+    }
+
+    func testOriginalIsKeptWhenAllItsCopiesAreSelected() {
+        let p = plan(["src", "out"], ["src": .hasCopy, "out": .copy(.present)], copies: ["src": ["out"]])
+        XCTAssertEqual(p.copies, ["out"])
+        XCTAssertEqual(p.originals, [])
+        XCTAssertEqual(p.keptOriginals, 1)
+    }
+
+    func testOriginalIsDeletableWhenOneOfTwoCopiesStays() {
+        let p = plan(["src", "a"], ["src": .hasCopy, "a": .copy(.present), "b": .copy(.present)],
+                     copies: ["src": ["a", "b"]])
+        XCTAssertEqual(p.copies, ["a"])
+        XCTAssertEqual(p.originals, ["src"])
+        XCTAssertEqual(p.keptOriginals, 0)
+    }
+
+    func testVideosWithoutCopiesAreIneligible() {
+        let p = plan(["plain", "out"], ["out": .copy(.present)])
+        XCTAssertEqual(p.ids, ["out"])
+        XCTAssertEqual(p.ineligible, 1)
+    }
+
     // MARK: Links inferred from filename and capture date
 
     private let captured = Date(timeIntervalSince1970: 1_755_239_400)

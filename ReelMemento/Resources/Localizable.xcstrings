@@ -69,6 +69,57 @@
         }
       }
     },
+    "%lld compressed copies and %lld originals will be moved to Recently Deleted in Photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld compressed copies and %lld originals will be moved to Recently Deleted in Photos."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 部壓縮副本與 %2$lld 部原始影片會移到「照片」的「最近刪除」。"
+          }
+        }
+      }
+    },
+    "%lld compressed copies will be moved to Recently Deleted in Photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld compressed copies will be moved to Recently Deleted in Photos."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 部壓縮副本會移到「照片」的「最近刪除」。"
+          }
+        }
+      }
+    },
+    "%lld copies are the only version ReelMemento can find of their video.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld copies are the only version ReelMemento can find of their video."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其中 %lld 部副本是影憶能找到的該影片唯一版本。"
+          }
+        }
+      }
+    },
     "%lld of %lld videos match the filters.": {
       "extractionState": "manual",
       "localizations": {
@@ -103,6 +154,40 @@
         }
       }
     },
+    "%lld originals are kept because all their copies are selected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld originals are kept because all their copies are selected."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 部原始影片會保留，因為它們的所有副本也都被選取了。"
+          }
+        }
+      }
+    },
+    "%lld originals will be moved to Recently Deleted in Photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld originals will be moved to Recently Deleted in Photos."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 部原始影片會移到「照片」的「最近刪除」。"
+          }
+        }
+      }
+    },
     "%lld required checks failed and %lld other differences were found.": {
       "extractionState": "manual",
       "localizations": {
@@ -116,6 +201,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld 項必要檢查未通過，另有 %2$lld 項差異。"
+          }
+        }
+      }
+    },
+    "%lld selected videos have no compressed copy and are kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld selected videos have no compressed copy and are kept."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 部選取的影片沒有壓縮副本，會保留。"
           }
         }
       }
@@ -1701,6 +1803,23 @@
         }
       }
     },
+    "Couldn't Delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't Delete"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法刪除"
+          }
+        }
+      }
+    },
     "Created": {
       "extractionState": "manual",
       "localizations": {
@@ -1837,6 +1956,40 @@
         }
       }
     },
+    "Delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除"
+          }
+        }
+      }
+    },
+    "Delete %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除 %lld 部"
+          }
+        }
+      }
+    },
     "Delete %lld found items": {
       "extractionState": "manual",
       "localizations": {
@@ -1850,6 +2003,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "刪除找到的 %lld 個項目"
+          }
+        }
+      }
+    },
+    "Delete %lld originals?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %lld originals?"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要刪除 %lld 部原始影片嗎？"
+          }
+        }
+      }
+    },
+    "Delete %lld videos?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %lld videos?"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要刪除 %lld 部影片嗎？"
+          }
+        }
+      }
+    },
+    "Delete Originals": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Originals"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除原始影片"
           }
         }
       }
@@ -4999,6 +5203,23 @@
         }
       }
     },
+    "These are the uncompressed originals. Their compressed copies stay in Photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These are the uncompressed originals. Their compressed copies stay in Photos."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這些是未壓縮的原始影片。它們的壓縮副本會留在「照片」中。"
+          }
+        }
+      }
+    },
     "This is a ReelMemento copy.": {
       "extractionState": "manual",
       "localizations": {
@@ -5628,19 +5849,19 @@
         }
       }
     },
-    "Your original video is still in Photos. You can review it there; ReelMemento never deletes originals.": {
+    "Your original video is still in Photos. You can review it there; ReelMemento deletes an original only when you choose to in the Library.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your original video is still in Photos. You can review it there; ReelMemento never deletes originals."
+            "value": "Your original video is still in Photos. You can review it there; ReelMemento deletes an original only when you choose to in the Library."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的原始影片仍在「照片」中，可以在那裡查看；影憶絕不會刪除原始檔。"
+            "value": "你的原始影片仍在「照片」中，可以在那裡查看；只有你在影片庫中選擇刪除時，影憶才會刪除原始檔。"
           }
         }
       }

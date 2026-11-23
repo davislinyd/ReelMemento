@@ -36,7 +36,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>ReelMemento reads the videos you choose so it can compress them on this device and compare their capture date, location and camera details. Nothing is uploaded.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>ReelMemento saves the compressed copy as a new video in your library. Your original video is never changed or deleted.</string>
+	<string>ReelMemento saves the compressed copy as a new video in your library. Your original video is never changed.</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

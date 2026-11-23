@@ -11,8 +11,8 @@
     "NSPhotoLibraryAddUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "ReelMemento saves the compressed copy as a new video in your library. Your original video is never changed or deleted." } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "影憶會把壓縮後的副本另存為圖庫中的新影片。你的原始影片絕不會被修改或刪除。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "ReelMemento saves the compressed copy as a new video in your library. Your original video is never changed." } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "影憶會把壓縮後的副本另存為圖庫中的新影片。你的原始影片絕不會被修改。" } }
       }
     },
     "NSPhotoLibraryUsageDescription" : {

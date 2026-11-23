@@ -53,6 +53,9 @@
   share name and date, the original stays unknown; if it was already deleted before the link was
   made, it can only show as unknown, not deleted.
   In fixture mode the Library lists only the source fixtures, so no copy badges appear.
+- **Deleting.** iOS always shows its own confirmation after the app's (public API, no way around it).
+  Videos marked as copies only by their name can be deleted like any copy, and a copy whose original
+  is deleted or can't be checked may be the last version; the confirmation says so.
 - **Resource usage** during compression covers this app only: CPU as a share of all cores and the
   memory footprint as a share of the device's RAM. GPU usage is not shown: iOS has no public API for
   it, and encoding runs on the hardware media engine rather than the GPU.
