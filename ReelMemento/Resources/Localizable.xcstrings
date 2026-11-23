@@ -2908,6 +2908,23 @@
         }
       }
     },
+    "Keep the Library's sort and filters the next time ReelMemento opens.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep the Library's sort and filters the next time ReelMemento opens."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次開啟影憶時，沿用影片庫的排序與篩選。"
+          }
+        }
+      }
+    },
     "Large size reduction (%@ → %@). Fine detail and small text will look softer.": {
       "extractionState": "manual",
       "localizations": {
@@ -4230,6 +4247,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "寬鬆模式：選用 metadata 遺失時以警告回報。音訊、方向、編碼格式與解析度一律強制檢查。"
+          }
+        }
+      }
+    },
+    "Remember sort and filter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remember sort and filter"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記住排序與篩選"
           }
         }
       }

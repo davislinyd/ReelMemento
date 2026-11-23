@@ -17,6 +17,14 @@ final class AppSettings {
     var preserveFavorite: Bool { didSet { defaults.set(preserveFavorite, forKey: "preserveFavorite") } }
     var preserveAlbums: Bool { didSet { defaults.set(preserveAlbums, forKey: "preserveAlbums") } }
     var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
+    var rememberLibraryQuery: Bool {
+        didSet {
+            defaults.set(rememberLibraryQuery, forKey: "rememberLibraryQuery")
+            persistLibraryQuery()
+        }
+    }
+    /// Library sort and filters; saved only while `rememberLibraryQuery` is on.
+    var libraryQuery: LibraryQuery { didSet { persistLibraryQuery() } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -28,6 +36,19 @@ final class AppSettings {
         preserveFavorite = defaults.object(forKey: "preserveFavorite") as? Bool ?? d.preserveFavorite
         preserveAlbums = defaults.object(forKey: "preserveAlbums") as? Bool ?? d.preserveAlbums
         appearance = defaults.string(forKey: "appearance").flatMap(Appearance.init) ?? .system
+        let remember = defaults.bool(forKey: "rememberLibraryQuery")
+        rememberLibraryQuery = remember
+        // Saved data that no longer decodes (for example a removed filter) falls back to the defaults.
+        libraryQuery = (remember ? defaults.data(forKey: "libraryQuery") : nil)
+            .flatMap { try? JSONDecoder().decode(LibraryQuery.self, from: $0) } ?? LibraryQuery()
+    }
+
+    private func persistLibraryQuery() {
+        if rememberLibraryQuery, let data = try? JSONEncoder().encode(libraryQuery) {
+            defaults.set(data, forKey: "libraryQuery")
+        } else {
+            defaults.removeObject(forKey: "libraryQuery")
+        }
     }
 
     var profile: CompressionProfile {

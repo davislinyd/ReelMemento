@@ -24,7 +24,7 @@ struct LibraryView: View {
         .navigationTitle("Library")
         .onAppear {
             if viewModel == nil {
-                viewModel = LibraryViewModel(library: model.library, sizeIndex: model.sizeIndex,
+                viewModel = LibraryViewModel(settings: model.settings, library: model.library, sizeIndex: model.sizeIndex,
                                              copyIndex: model.copyIndex, fixtureGuard: model.fixtureGuard)
             }
             viewModel?.onAppear()

@@ -26,6 +26,13 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
             }
             Section {
+                Toggle("Remember sort and filter", isOn: $settings.rememberLibraryQuery)
+            } header: {
+                Text("Library")
+            } footer: {
+                Text("Keep the Library's sort and filters the next time ReelMemento opens.")
+            }
+            Section {
                 Toggle("Strict metadata verification", isOn: $settings.strictMode)
                 Toggle("Keep favorite status", isOn: $settings.preserveFavorite)
                 Toggle("Add to the same albums", isOn: $settings.preserveAlbums)

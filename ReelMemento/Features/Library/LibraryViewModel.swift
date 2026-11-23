@@ -1,22 +1,22 @@
 import Observation
 import Photos
 
-enum LibrarySort: String, CaseIterable, Identifiable {
+enum LibrarySort: String, CaseIterable, Identifiable, Codable {
     case newest, oldest, largest, smallest
     var id: String { rawValue }
 }
 
-enum LibraryFilter: String, CaseIterable, Identifiable {
+enum LibraryFilter: String, CaseIterable, Identifiable, Codable {
     case all, uhd4K, fullHD, hdOrLower
     var id: String { rawValue }
 }
 
-enum LibraryDateRange: String, CaseIterable, Identifiable {
+enum LibraryDateRange: String, CaseIterable, Identifiable, Codable {
     case all, last30Days, last6Months, lastYear, olderThanOneYear, custom
     var id: String { rawValue }
 }
 
-enum LibrarySizeFilter: String, CaseIterable, Identifiable {
+enum LibrarySizeFilter: String, CaseIterable, Identifiable, Codable {
     case any, atLeast100MB, atLeast500MB, atLeast1GB, atLeast2GB
     var id: String { rawValue }
 
@@ -31,7 +31,7 @@ enum LibrarySizeFilter: String, CaseIterable, Identifiable {
     }
 }
 
-enum LibraryCopyFilter: String, CaseIterable, Identifiable {
+enum LibraryCopyFilter: String, CaseIterable, Identifiable, Codable {
     case any, noCopy, allCopies, originalPresent, originalDeleted
     var id: String { rawValue }
 
@@ -49,7 +49,7 @@ enum LibraryCopyFilter: String, CaseIterable, Identifiable {
 }
 
 /// Sort and filter conditions of the Library. All filters apply together.
-struct LibraryQuery: Equatable {
+struct LibraryQuery: Equatable, Codable {
     var sort: LibrarySort = .newest
     var dateRange: LibraryDateRange = .all
     var customStart = Calendar.current.date(byAdding: .year, value: -1, to: .now) ?? .now
@@ -126,8 +126,13 @@ struct LibraryQuery: Equatable {
 final class LibraryViewModel {
     private(set) var authorization: PHAuthorizationStatus
     private(set) var assets: [VideoAsset] = []
-    var query = LibraryQuery()
+    /// Kept by AppSettings, which saves it when the user chose to remember it.
+    var query: LibraryQuery {
+        get { settings.libraryQuery }
+        set { settings.libraryQuery = newValue }
+    }
 
+    @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let library: PhotoLibraryService
     @ObservationIgnored let sizeIndex: VideoSizeIndex
     @ObservationIgnored private let copyIndex: CopyIndex
@@ -137,7 +142,8 @@ final class LibraryViewModel {
     /// Access mode of the last refresh; nil until the first one.
     @ObservationIgnored private var refreshedLimited: Bool?
 
-    init(library: PhotoLibraryService, sizeIndex: VideoSizeIndex, copyIndex: CopyIndex, fixtureGuard: FixtureGuard) {
+    init(settings: AppSettings, library: PhotoLibraryService, sizeIndex: VideoSizeIndex, copyIndex: CopyIndex, fixtureGuard: FixtureGuard) {
+        self.settings = settings
         self.library = library
         self.sizeIndex = sizeIndex
         self.copyIndex = copyIndex
