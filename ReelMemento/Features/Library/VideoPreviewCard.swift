@@ -133,10 +133,20 @@ struct PlayerLayerView: UIViewRepresentable {
     }
 }
 
-/// Streams an iCloud original after the user explicitly asked for it, with a persistent notice.
-struct StreamingPlayerView: View {
+/// What the player sheet plays: the local original, or an iCloud original the user chose to stream.
+struct Playback: Identifiable {
+    let asset: VideoAsset
+    let streaming: Bool
+    var id: String { asset.id }
+}
+
+/// Full-screen playback with AirPlay and Picture in Picture. A local original plays straight from the
+/// Photos library's own file (no copy, no network); streaming happens only after the user explicitly
+/// chose it, with a persistent notice.
+struct VideoPlaybackView: View {
     let asset: VideoAsset
     let library: PhotoLibraryService
+    let streaming: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var player: AVPlayer?
     @State private var failed = false
@@ -144,17 +154,26 @@ struct StreamingPlayerView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Label("Streaming from iCloud. This uses network data.", systemImage: "icloud.and.arrow.down")
-                    .font(.footnote).foregroundStyle(.orange)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
+                if streaming {
+                    Label("Streaming from iCloud. This uses network data.", systemImage: "icloud.and.arrow.down")
+                        .font(.footnote).foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                }
                 if let player {
-                    VideoPlayer(player: player)
+                    PlayerViewController(player: player)
                 } else if failed {
-                    ContentUnavailableView("Can't Stream This Video", systemImage: "exclamationmark.icloud",
-                                           description: Text("Check your network connection and try again."))
-                } else {
+                    if streaming {
+                        ContentUnavailableView("Can't Stream This Video", systemImage: "exclamationmark.icloud",
+                                               description: Text("Check your network connection and try again."))
+                    } else {
+                        ContentUnavailableView("Original Not on This iPhone", systemImage: "icloud",
+                                               description: Text("Use Stream from iCloud to play it."))
+                    }
+                } else if streaming {
                     ProgressView("Connecting to iCloud…").frame(maxHeight: .infinity)
+                } else {
+                    ProgressView().frame(maxHeight: .infinity)
                 }
             }
             .navigationTitle(asset.creationDate?.formatted(date: .abbreviated, time: .omitted) ?? "")
@@ -164,14 +183,43 @@ struct StreamingPlayerView: View {
             }
         }
         .task {
-            guard let item = await library.streamingPlayerItem(for: asset.id) else {
+            let item: AVPlayerItem?
+            if streaming {
+                item = await library.streamingPlayerItem(for: asset.id)
+            } else {
+                item = await library.originalAVAsset(for: asset.id).map { AVPlayerItem(asset: $0) }
+            }
+            guard let item else {
                 failed = true
                 return
             }
+            // Playback category: sound with the silent switch on, and required for Picture in Picture.
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
             let player = AVPlayer(playerItem: item)
             self.player = player
             player.play()
         }
-        .onDisappear { player?.pause() }
+        .onDisappear {
+            player?.pause()
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+}
+
+/// AVPlayerViewController rather than SwiftUI's VideoPlayer, which has no Picture in Picture.
+/// AirPlay comes with its built-in route button.
+struct PlayerViewController: UIViewControllerRepresentable {
+    let player: AVPlayer
+
+    func makeUIViewController(context: Context) -> AVPlayerViewController {
+        let controller = AVPlayerViewController()
+        controller.allowsPictureInPicturePlayback = true
+        controller.canStartPictureInPictureAutomaticallyFromInline = true
+        controller.player = player
+        return controller
+    }
+
+    func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+        controller.player = player
     }
 }

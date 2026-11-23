@@ -39,6 +39,10 @@
 - Long-press previews never download. An iCloud-only original can be streamed only after the user
   chooses "Stream from iCloud", which shows a persistent network-use notice (PhotoKit streams it;
   the app makes no network requests itself).
+- **Playback.** "Play" (Library long-press menu, details screen) plays the unedited original
+  straight from the Photos library's own file: no copy, no network. AirPlay and Picture in Picture
+  are the ways to watch elsewhere. There is no "Open in another app": iOS can only hand a Photos
+  file to another app by copying it into that app's container, which would duplicate the video.
 - **Show in Library.** iOS has no public API to open a specific item in Photos, so "Show in
   Library" scrolls to the compressed copy in ReelMemento's own Library (resetting filters that hide
   it) and the Activity row shows its capture date, which equals the original's. In fixture mode the

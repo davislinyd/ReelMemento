@@ -53,6 +53,7 @@ struct VideoDetailsView: View {
     let asset: VideoAsset
     @Environment(AppModel.self) private var model
     @State private var viewModel: VideoDetailsViewModel?
+    @State private var playback: Playback?
 
     var body: some View {
         List {
@@ -88,6 +89,16 @@ struct VideoDetailsView: View {
                     Text(message).foregroundStyle(.red)
                 default:
                     ProgressView()
+                }
+                switch viewModel?.file {
+                case .loaded?:
+                    Button("Play", systemImage: "play.fill") { playback = Playback(asset: asset, streaming: false) }
+                case .notLocal?:
+                    Button("Stream from iCloud", systemImage: "icloud.and.arrow.down") {
+                        playback = Playback(asset: asset, streaming: true)
+                    }
+                default:
+                    EmptyView()
                 }
             }
             Section("Capture Information") {
@@ -128,6 +139,7 @@ struct VideoDetailsView: View {
             }
         }
         .navigationTitle("Details")
+        .sheet(item: $playback) { VideoPlaybackView(asset: $0.asset, library: model.library, streaming: $0.streaming) }
         .navigationBarTitleDisplayMode(.inline)
         .task {
             let vm = VideoDetailsViewModel(assetID: asset.id, library: model.library)

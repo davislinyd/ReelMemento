@@ -6,7 +6,7 @@ struct LibraryView: View {
     @State private var viewModel: LibraryViewModel?
     @State private var isSelecting = false
     @State private var showingFilters = false
-    @State private var streamingAsset: VideoAsset?
+    @State private var playback: Playback?
     @State private var highlightedID: String?
     @State private var revealMissing = false
     @State private var deletion: DeletionPlan?
@@ -98,7 +98,7 @@ struct LibraryView: View {
             }
             .navigationDestination(for: VideoAsset.self) { VideoDetailsView(asset: $0) }
             .sheet(isPresented: $showingFilters) { LibraryFilterSheet(query: $vm.query) }
-            .sheet(item: $streamingAsset) { StreamingPlayerView(asset: $0, library: model.library) }
+            .sheet(item: $playback) { VideoPlaybackView(asset: $0.asset, library: model.library, streaming: $0.streaming) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showingFilters = true } label: {
@@ -196,7 +196,11 @@ struct LibraryView: View {
             Button(selected ? "Deselect" : "Select") { toggle(asset.id, selected: selected) }
             // An estimated size means the original is not on this device.
             if size?.isEstimate == true {
-                Button("Stream from iCloud", systemImage: "icloud.and.arrow.down") { streamingAsset = asset }
+                Button("Stream from iCloud", systemImage: "icloud.and.arrow.down") {
+                    playback = Playback(asset: asset, streaming: true)
+                }
+            } else {
+                Button("Play", systemImage: "play.fill") { playback = Playback(asset: asset, streaming: false) }
             }
         } preview: {
             VideoPreviewCard(asset: asset, size: size, library: model.library)

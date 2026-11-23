@@ -3656,6 +3656,23 @@
         }
       }
     },
+    "Original Not on This iPhone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original Not on This iPhone"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原始影片不在這支 iPhone 上"
+          }
+        }
+      }
+    },
     "Original Photos item → new Photos item": {
       "extractionState": "manual",
       "localizations": {
@@ -3958,6 +3975,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "此裝置的「照片」存取受到限制，例如「螢幕使用時間」。"
+          }
+        }
+      }
+    },
+    "Play": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放"
           }
         }
       }
@@ -5471,6 +5505,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法驗證"
+          }
+        }
+      }
+    },
+    "Use Stream from iCloud to play it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Stream from iCloud to play it."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請使用「從 iCloud 串流播放」來播放。"
           }
         }
       }

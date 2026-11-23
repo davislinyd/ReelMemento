@@ -78,6 +78,9 @@ it in a temporary folder with both Dolby Vision modes and writes `Documents/dv_p
 - Crash recovery: `kill -9` during transcoding, relaunch, confirm no duplicate import and the work
   dir is removed (done on simulator: 10 → 11 → 15 videos, +4 as expected).
 - Originals untouched: SHA-256 of original resources in Photos equals the fixture files.
+- Playback: long-press a local video → Play opens the full-screen player with sound; details → Play
+  does the same. Device only: AirPlay route button, and Picture in Picture starts when going Home
+  during playback (the synthetic fixtures are too short to check this reliably).
 - Light/Dark × en/zh-Hant screenshots: `ScreenshotUITests` (attachments in the result bundle).
 - Low storage, iCloud-only originals, Low Power Mode: device-only, see KNOWN_LIMITATIONS.
 - iCloud-only Library UI (DEBUG): launch with `-RMFixtureMode YES -RMSimulateICloudOnly YES`. Every
