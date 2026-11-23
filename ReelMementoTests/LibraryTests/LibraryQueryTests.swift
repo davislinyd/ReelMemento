@@ -91,6 +91,8 @@ final class LibraryQueryTests: XCTestCase {
                        ["present", "original"])
         q.copies = .originalDeleted
         XCTAssertEqual(ids(q.apply(to: assets, sizes: [:], copyStatus: status, now: now, calendar: calendar)), ["deleted"])
+        q.copies = .noCopy
+        XCTAssertEqual(ids(q.apply(to: assets, sizes: [:], copyStatus: status, now: now, calendar: calendar)), ["plain"])
     }
 
     func testSorting() {

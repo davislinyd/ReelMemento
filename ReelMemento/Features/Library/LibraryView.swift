@@ -315,6 +315,7 @@ struct LibraryFilterSheet: View {
                     }
                     Picker("Compressed copies", selection: $query.copies) {
                         Text("Any video").tag(LibraryCopyFilter.any)
+                        Text("No compressed copy").tag(LibraryCopyFilter.noCopy)
                         Text("All compressed copies").tag(LibraryCopyFilter.allCopies)
                         Text("Original and copy both in Photos").tag(LibraryCopyFilter.originalPresent)
                         Text("Original deleted").tag(LibraryCopyFilter.originalDeleted)

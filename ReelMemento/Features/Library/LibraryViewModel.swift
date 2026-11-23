@@ -32,12 +32,14 @@ enum LibrarySizeFilter: String, CaseIterable, Identifiable {
 }
 
 enum LibraryCopyFilter: String, CaseIterable, Identifiable {
-    case any, allCopies, originalPresent, originalDeleted
+    case any, noCopy, allCopies, originalPresent, originalDeleted
     var id: String { rawValue }
 
     func matches(_ status: CopyStatus?) -> Bool {
         switch self {
         case .any: true
+        // Neither a copy nor an original with one.
+        case .noCopy: status == nil
         case .allCopies: if case .copy = status { true } else { false }
         // Both sides of each pair, so the original can be compared with its copy.
         case .originalPresent: status == .copy(.present) || status == .hasCopy
